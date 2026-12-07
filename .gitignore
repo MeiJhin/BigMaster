@@ -1,0 +1,15 @@
+build/
+build-*/
+external/
+tools/pluginval/
+tools/*.zip
+Installer/Output/
+*.user
+.vs/
+.DS_Store
+tools/ffmpeg/
+
+# Documents de référence PProd : gardés en local, jamais publiés
+docs/manuel*.pdf
+docs/Transcription.txt
+docs/preview.mp4
