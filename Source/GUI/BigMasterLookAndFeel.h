@@ -443,8 +443,16 @@ public:
         float sparkle = 0.0f;   // 0 … 1 : éclat de la dent en or (fin d'AUTO)
     };
 
+    // Sans animation (image fixe). Surcharge plutôt qu'argument par défaut « = {} » : Clang (macOS)
+    // refuse un argument par défaut qui construit une structure imbriquée dans sa propre classe.
     static void drawHeaderMascot(juce::Graphics& g, const juce::Rectangle<float>& box, float intensity,
-                                 bool bypassed, juce::Path& outMouthHitPath, const MascotAnim& anim = {})
+                                 bool bypassed, juce::Path& outMouthHitPath)
+    {
+        drawHeaderMascot(g, box, intensity, bypassed, outMouthHitPath, MascotAnim{});
+    }
+
+    static void drawHeaderMascot(juce::Graphics& g, const juce::Rectangle<float>& box, float intensity,
+                                 bool bypassed, juce::Path& outMouthHitPath, const MascotAnim& anim)
     {
         using namespace BMColors;
         intensity = bypassed ? 0.05f : std::clamp(intensity, 0.1f, 1.0f);
