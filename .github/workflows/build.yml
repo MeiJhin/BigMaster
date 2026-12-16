@@ -36,7 +36,11 @@ jobs:
       - name: pluginval niveau 5 (VST3)
         shell: pwsh
         run: |
-          Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/download/$env:PLUGINVAL_VERSION/pluginval_Windows.zip" -OutFile pluginval.zip
+          $url = "https://github.com/Tracktion/pluginval/releases/download/$env:PLUGINVAL_VERSION/pluginval_Windows.zip"
+          for ($i = 1; $i -le 5; $i++) {
+            try { Invoke-WebRequest $url -OutFile pluginval.zip; break }
+            catch { if ($i -eq 5) { throw }; Write-Host "Nouvel essai ($i)…"; Start-Sleep -Seconds (15 * $i) }
+          }
           Expand-Archive pluginval.zip -DestinationPath pluginval
           $vst3 = (Resolve-Path "build\BigMaster_artefacts\Release\VST3\*.vst3").Path
           $p = Start-Process pluginval\pluginval.exe -Wait -PassThru -NoNewWindow -ArgumentList @(
@@ -80,21 +84,28 @@ jobs:
       - name: Binaire universel ?
         run: lipo -info "build/BigMaster_artefacts/Release/VST3/Big Master.vst3/Contents/MacOS/Big Master"
 
-      - name: auval + pluginval niveau 5 (AU et VST3)
+      - name: auval (validateur Apple, AU)
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           cp -R "build/BigMaster_artefacts/Release/AU/Big Master.component" ~/Library/Audio/Plug-Ins/Components/
           codesign --force --deep --sign - ~/Library/Audio/Plug-Ins/Components/"Big Master.component"
           killall -9 AudioComponentRegistrar || true
-          auval -a | grep -i "BgAu" || true
-          auval -strict -v aufx BgMs BgAu
-          curl -sSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_macOS.zip"
-          unzip -q pluginval.zip
+          auval -strict -v aufx BgMs BgAu | tee auval.log
+          grep -q "AU VALIDATION SUCCEEDED" auval.log
+
+      - name: pluginval niveau 5 (VST3 et AU)
+        run: |
+          curl -sSL --retry 5 --retry-delay 15 --retry-all-errors -o pluginval.zip \
+               "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_macOS.zip"
+          unzip -q -o pluginval.zip
           PV=pluginval.app/Contents/MacOS/pluginval
-          $PV --strictness-level 5 --validate-in-process --skip-gui-tests --timeout-ms 900000 \
-              --validate "build/BigMaster_artefacts/Release/VST3/Big Master.vst3"
-          $PV --strictness-level 5 --validate-in-process --skip-gui-tests --timeout-ms 900000 \
-              --validate ~/Library/Audio/Plug-Ins/Components/"Big Master.component"
+          for P in "$PWD/build/BigMaster_artefacts/Release/VST3/Big Master.vst3" \
+                   "$HOME/Library/Audio/Plug-Ins/Components/Big Master.component"; do
+            "$PV" --strictness-level 5 --validate-in-process --skip-gui-tests --timeout-ms 900000 \
+                  --validate "$P" 2>&1 | tee pv.log
+            grep -q "Num plugins found: 1" pv.log
+            grep -q "^SUCCESS" pv.log
+          done
 
       - name: Paquet .pkg
         run: bash scripts/package_mac.sh build
