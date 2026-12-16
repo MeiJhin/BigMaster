@@ -4,6 +4,7 @@
 #include "PluginProcessor.h"
 #include "GUI/BigMasterLookAndFeel.h"
 #include "GUI/Widgets.h"
+#include "GUI/MetersPanel.h"
 
 // Bouton à deux lignes (titre + valeur), style cellule de mesure — utilisé pour Monitor.
 class ValueButton final : public juce::Button
@@ -31,6 +32,8 @@ public:
 
     // Lit la télémétrie et met à jour l'affichage (appelé à 60 Hz ; public pour l'outil de maquette).
     void refreshFromTelemetry();
+    // Ouvre / ferme la fenêtre Meters (public pour l'outil de maquette).
+    void setMetersVisible(bool visible);
 
 private:
     // Le canevas porte tout le dessin à l'échelle 1 ; il est agrandi d'un bloc par une transformation.
@@ -54,6 +57,11 @@ private:
     void showFilterMenu();
     void showMainMenu();
     void showMonitorMenu();
+    void showPresetMenu();
+    void showSavePresetDialog();
+    void showAutoMenu();
+    void paintAutoBanner(juce::Graphics& g);
+    void refreshTopBar();
     void setParam(const char* id, float plainValue);
     bool paramOn(const char* id) const;
     void notYet(juce::Component& c, const juce::String& step);
@@ -88,6 +96,8 @@ private:
 
     LabeledKnob colorKnob { "COLOR", BMColors::analog, false, true };
     BarMeter analogMeter { "SAT", BMColors::analog, 1.0f, false };
+    std::array<juce::ToggleButton, 4> analogModelBtns { juce::ToggleButton { "WARM" }, juce::ToggleButton { "BASS" },
+                                                        juce::ToggleButton { "PUNCH" }, juce::ToggleButton { "ADAPT" } };
 
     LabeledKnob widthKnob { "WIDTH", BMColors::stereo, true, true };
     juce::ToggleButton lmBtn { "LM" };
@@ -107,16 +117,30 @@ private:
     // --- Barre du bas ---
     ValueButton monitorBtn { "MONITOR" };
     MetersButton metersBtn;
+    ScopeAnalyser analyser;
+    MetersPanel metersPanel;
+    std::unique_ptr<juce::FileChooser> refChooser;
+    bool autoWasActive = false;
+    int analyseCounter = 0;
     MetricCell lufsS { "LUFS S" }, lufsI { "LUFS I" }, peakCell { "PEAK" }, dynCell { "DYNAMICS" }, stereoCell { "STEREO" };
 
     std::vector<std::unique_ptr<SliderAttachment>> sliderAtts;
     std::vector<std::unique_ptr<ButtonAttachment>> buttonAtts;
 
+    std::unique_ptr<juce::AlertWindow> saveDialog;
     juce::Path mascotMouth;
     juce::Rectangle<float> headerRect, logoRect;
     struct Strip { juce::Rectangle<float> r; juce::Colour c; juce::ToggleButton* led; };
     std::vector<Strip> strips;
     float mascotIntensity = 0.2f;
+    // Animations légères (thread UI) : logo qui suit le spectre, clignement, bouche, regard, éclat.
+    void updateAnimations();
+    std::array<float, 64> logoBars {};
+    float logoGlow = 0.0f, kickEnv = 0.0f, lastMomentary = -100.0f, sparkle = 0.0f, lookPos = 0.0f;
+    int blinkFrame = -1, nextBlink = 240;
+    juce::Random animRandom;
+    BigMasterLookAndFeel::MascotAnim mascotAnim;
+    int lastAutoStateForAnim = 0;
     int frameCounter = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BigMasterAudioProcessorEditor)

@@ -70,6 +70,7 @@ target_compile_definitions(BigMaster
     PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
+        JUCE_USE_MP3AUDIOFORMAT=1
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
         JUCE_REPORT_APP_USAGE=0
@@ -95,6 +96,15 @@ target_link_libraries(BigMaster
     PRIVATE
         juce::juce_recommended_warning_flags
 )
+
+# Installateurs : nom et version injectés depuis BM_PRODUCT_NAME / BM_VERSION (une seule source).
+set(BM_ARTEFACTS_DIR "${CMAKE_BINARY_DIR}/BigMaster_artefacts/Release")
+if (WIN32)
+    file(TO_NATIVE_PATH "${BM_ARTEFACTS_DIR}" BM_ARTEFACTS_DIR)
+    file(TO_NATIVE_PATH "${CMAKE_SOURCE_DIR}" BM_SOURCE_NATIVE)
+    configure_file(installer/BigMaster.iss.in "${CMAKE_BINARY_DIR}/installer/BigMaster.iss" @ONLY)
+endif()
+file(WRITE "${CMAKE_BINARY_DIR}/bm_info.sh" "BM_PRODUCT_NAME=\"${BM_PRODUCT_NAME}\"\nBM_VERSION=\"${BM_VERSION}\"\n")
 
 if (BM_BUILD_TOOLS)
     add_subdirectory(tools/mockup)

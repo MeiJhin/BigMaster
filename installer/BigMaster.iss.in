@@ -1,0 +1,54 @@
+﻿; Installateur Windows de @BM_PRODUCT_NAME@ (Inno Setup 6 ou 7).
+; NE PAS MODIFIER build/installer/BigMaster.iss : il est généré par CMake depuis installer/BigMaster.iss.in
+; (nom et version viennent de BM_PRODUCT_NAME / BM_VERSION en tête de CMakeLists.txt).
+
+#define MyAppName "@BM_PRODUCT_NAME@"
+#define MyAppVersion "@BM_VERSION@"
+#define MyAppPublisher "BigAudio"
+#define Artefacts "@BM_ARTEFACTS_DIR@"
+#define SourceDir "@BM_SOURCE_NATIVE@"
+
+[Setup]
+AppId={{41A61A6F-DDAF-4029-961E-9B2559A8AAF6}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppVerName={#MyAppName} {#MyAppVersion}
+AppPublisher={#MyAppPublisher}
+DefaultDirName={autopf}\{#MyAppPublisher}\{#MyAppName}
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+PrivilegesRequired=admin
+OutputDir={#SourceDir}\installer\Output
+OutputBaseFilename={#MyAppName} {#MyAppVersion} Windows
+Compression=lzma2/ultra64
+SolidCompression=yes
+WizardStyle=modern
+InfoBeforeFile={#SourceDir}\LISEZMOI.txt
+UninstallDisplayName={#MyAppName} {#MyAppVersion}
+CloseApplications=yes
+
+[Languages]
+Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+
+[Types]
+Name: "full"; Description: "VST3 + CLAP (recommandé)"
+Name: "custom"; Description: "Personnalisée"; Flags: iscustom
+
+[Components]
+Name: "vst3"; Description: "VST3 64 bits (FL Studio, Ableton, Cubase, Reaper, Studio One…)"; Types: full custom
+Name: "clap"; Description: "CLAP 64 bits (Bitwig, Reaper, FL Studio 2024+…)"; Types: full custom
+
+[Files]
+Source: "{#Artefacts}\VST3\{#MyAppName}.vst3\*"; DestDir: "{commoncf64}\VST3\{#MyAppName}.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Artefacts}\CLAP\{#MyAppName}.clap"; DestDir: "{commoncf64}\CLAP"; Components: clap; Flags: ignoreversion
+Source: "{#SourceDir}\LISEZMOI.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
+
+[Dirs]
+; Presets, réglage par défaut et cibles AUTO : jamais supprimés à la désinstallation
+Name: "{userdocs}\{#MyAppName}"; Flags: uninsneveruninstall
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{commoncf64}\VST3\{#MyAppName}.vst3"

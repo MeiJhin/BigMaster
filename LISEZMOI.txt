@@ -1,0 +1,138 @@
+﻿BIG MASTER — mastering / bus master tout-en-un (BigAudio)
+=========================================================
+
+Big Master est un plug-in de mastering à latence nulle par défaut, pensé pour
+travailler sur le bus master pendant la production : SPECTRAL, COMP, ANALOG,
+STEREO, EQ, CLIP et LIMITER dans l'ordre du signal, un mode AUTO, des mètres
+complets et des écoutes simulées. Usage privé : aucun compte, aucune licence,
+aucune connexion Internet.
+
+Formats : VST3 et CLAP (Windows et macOS), AU (macOS). Windows 10 ou plus
+récent (64 bits), macOS 11 ou plus récent (Intel et Apple Silicon).
+
+
+1. INSTALLATION
+---------------
+Windows
+  Lancez « Big Master <version> Windows.exe » et suivez les étapes.
+  - VST3 : C:\Program Files\Common Files\VST3\Big Master.vst3
+  - CLAP : C:\Program Files\Common Files\CLAP\Big Master.clap
+  Dans le DAW, relancez une recherche de plug-ins (FL Studio : Options >
+  Gérer les plug-ins > Rechercher).
+  Windows peut afficher « Windows a protégé votre ordinateur » (l'installateur
+  n'est pas signé) : cliquez sur « Informations complémentaires » puis
+  « Exécuter quand même ».
+
+macOS
+  Ouvrez « Big Master <version> macOS.pkg ».
+  Le paquet n'est pas signé par Apple : si macOS refuse de l'ouvrir, faites
+  clic droit > Ouvrir, ou Réglages Système > Confidentialité et sécurité >
+  « Ouvrir quand même ».
+  - AU   : /Library/Audio/Plug-Ins/Components/Big Master.component
+  - VST3 : /Library/Audio/Plug-Ins/VST3/Big Master.vst3
+  - CLAP : /Library/Audio/Plug-Ins/CLAP/Big Master.clap
+  Logic Pro : si Big Master n'apparaît pas, redémarrez le Mac (cela relance
+  le registre des Audio Units).
+
+Désinstallation
+  Windows : Paramètres > Applications > Big Master > Désinstaller.
+  macOS : supprimez les trois fichiers ci-dessus.
+  Vos presets, votre réglage par défaut et vos cibles AUTO sont dans
+  Documents/Big Master et ne sont jamais effacés.
+
+
+2. PRISE EN MAIN EN 1 MINUTE
+----------------------------
+  1. Mettez Big Master en dernier sur le bus master.
+  2. Lancez la lecture sur le passage le plus fort (refrain, drop).
+  3. Cliquez sur AUTO > Lancer AUTO : 10 s de capture, quelques secondes
+     d'analyse, puis tous les réglages sont proposés.
+  4. Allumez Match et basculez avec Bypass pour comparer à volume égal.
+  5. Ajustez à l'oreille. La flèche Annuler (en haut) défait l'AUTO.
+
+
+3. LES MODULES (dans l'ordre du signal)
+---------------------------------------
+Barre du haut
+  Input (−12 à +12 dB) et sa flèche : filtres d'entrée Low Cut / High Cut.
+  Auto In : écoute 5 s et règle l'Input pour viser −11 LUFS.
+  Annuler / Rétablir, mémoires A / B (A>B copie), Bypass (ou clic sur la
+  bouche du personnage), Match : ramène la sortie au volume de l'entrée pour
+  juger à oreille égale (jamais appliqué à l'export). Disquette : presets.
+  Menu ☰ : réglage par défaut, suréchantillonnage ANALOG, taille de
+  l'interface (60 à 160 %, ou poignée en bas à droite), animations, latence.
+
+SPECTRAL   EQ dynamique 24 bandes : enlève les résonances, remonte les creux.
+           Low Latency (zéro latence) ou High Quality (+1024 échantillons,
+           même son, phase plus juste : conseillé pour l'export).
+COMP       Glue : compression 3 bandes douce « opto », le son se soude.
+           Detail : remonte les passages calmes et les détails.
+           Comp Out : gain de sortie du module.
+ANALOG     Saturation à diode en parallèle. Color règle la quantité.
+           4 caractères : WARM, BASS, PUNCH, ADAPT (s'adapte au morceau).
+STEREO     Width (50 % = neutre) et LM (grave en mono sous 120 Hz).
+EQ         Bass (grave serré) et Air (aigu doux, auto-compressé), ±9 dB.
+CLIP       Écrêteur doux, plafond −0,1 dB. Gain = quantité d'écrêtage.
+LIMITER    Gain = volume final. Plafond −0,3 dB.
+           CL (Clean) : anticipation de 2 ms, moins de distorsion.
+           TP (True Peak) : plafond −1 dBTP. Sans CL, c'est un « meilleur
+           effort » ; pour une livraison stricte à −1 dBTP, activez CL + TP.
+
+Barre du bas
+  Monitor : écoutes simulées (Mono, Sides, Laptop, Smartphone, Voiture,
+  Home Cinéma). Ce sont des approximations par courbes d'égalisation, pas
+  des mesures de vrais appareils. Jamais appliquées à l'export.
+  METERS : fenêtre de mesures (historique LUFS, LRA, spectre, goniomètre,
+  panoramique). LUFS S / LUFS I (double-clic pour remettre à zéro), PEAK,
+  DYNAMICS (PSR) et STEREO (corrélation), avec un verdict coloré.
+
+
+4. LE MODE AUTO
+---------------
+  Menu AUTO :
+  - Lancer AUTO : capture 10 s du signal (les blancs ne comptent pas), puis
+    une copie invisible du plug-in essaie jusqu'à 8 réglages et garde le
+    meilleur. La lecture n'est jamais interrompue. Re-cliquer sur AUTO
+    pendant la capture ou l'analyse annule.
+  - Caractère : Équilibré, Clean (le limiteur fait le travail, son lisse)
+    ou Punch (le clipper attaque les crêtes, plus d'impact).
+  - Cible :
+    * Commerciale : environ −9 LUFS court terme, image légèrement élargie,
+      équilibre spectral moyen de masters modernes.
+    * Depuis un morceau de référence (WAV, AIFF, FLAC, MP3) : Big Master
+      repère ses 10 s les plus fortes et vise le même volume, la même
+      largeur et le même équilibre grave / aigu.
+    * Enregistrer la cible actuelle / Ouvrir le dossier des cibles : les
+      cibles sont des fichiers JSON modifiables dans Documents/Big Master/
+      Cibles (volume, largeur, courbe par tiers d'octave).
+  Honnêtement : l'AUTO ne compare pas à une base de données de milliers de
+  morceaux. C'est un bon point de départ (entrée, volume, dynamique,
+  équilibre), pas un réglage définitif.
+  Ce que l'AUTO ne touche pas : filtres d'entrée, CL / TP, caractère ANALOG,
+  suréchantillonnage, mode High Quality.
+
+
+5. LATENCE ET PROCESSEUR
+------------------------
+  Latence nulle par défaut. Seuls Spectral High Quality (+1024 échantillons)
+  et Limiter Clean (+2 ms) en ajoutent ; elle est annoncée au DAW, qui la
+  compense, et affichée en haut à droite.
+  Processeur (i7-12700H, buffer 128, toute la chaîne poussée) : environ 4 %
+  d'un cœur à 48 kHz, 7 % à 96 kHz en High Quality. Le coût ne dépend pas de
+  la taille du buffer : un buffer plus grand évite surtout les craquements.
+
+
+6. FICHIERS
+-----------
+  Documents/Big Master/Default.bmpreset   réglage par défaut (menu ☰)
+  Documents/Big Master/Presets/            vos presets (.bmpreset)
+  Documents/Big Master/Cibles/             vos cibles AUTO (.json)
+  Les réglages, la mémoire A/B, le preset en cours, la cible AUTO et la
+  taille de l'interface sont aussi enregistrés avec le projet du DAW.
+
+
+7. EN CAS DE PROBLÈME
+---------------------
+  - Le plug-in n'apparaît pas : relancez la recherche de plug-ins du DAW.
+  - Craquements : augmentez la taille du buffer audio du DAW (256 ou 512).
+  - Coupez les animations (menu ☰) sur un ordinateur ancien.

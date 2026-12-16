@@ -1,6 +1,6 @@
 // Génère une maquette PNG de l'interface Big Master, dessinée par le vrai code de l'éditeur,
 // avec des réglages et des mètres de démonstration.
-//   BigMasterMockup sortie.png [echelle]
+//   BigMasterMockup sortie.png [echelle] [meters|auto]   (meters : fenêtre Meters ouverte ; auto : résultat d'un AUTO)
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <iostream>
@@ -8,6 +8,7 @@
 int main(int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
+    BigMasterAudioProcessor::loadUserDefaultOnCreate = false;
     const juce::File out = juce::File::getCurrentWorkingDirectory().getChildFile(argc > 1 ? argv[1] : "mockup.png");
     const float scale = argc > 2 ? juce::String(argv[2]).getFloatValue() : 1.5f;
 
@@ -32,23 +33,81 @@ int main(int argc, char* argv[])
     set(BMParamIDs::limGain, 4.0f);
     set(BMParamIDs::limTP, 1.0f);
 
+    {
+        // Nom de preset de démonstration (fichier temporaire, effacé aussitôt)
+        const auto tmp = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("bm_mockup.bmpreset");
+        p->getSession().savePresetTo(tmp, "Mon master trap");
+        tmp.deleteFile();
+    }
     auto& t = p->getTelemetry();
+    juce::Random rnd(7);
+    long long demoPos = 0;
+    float noiseA = 0.0f, noiseB = 0.0f;
+    // Historique LUFS de démonstration : intro calme, couplets, refrains (≈ 3 min 20)
+    for (int k = 0; k < 200; ++k)
+    {
+        const float base = k < 20 ? -16.0f + 0.2f * static_cast<float>(k) : ((k / 30) % 2 == 0 ? -10.5f : -8.4f);
+        t.lufsHistory[static_cast<size_t>(k)] = base + 0.6f * std::sin(static_cast<float>(k) * 0.9f);
+    }
+    t.historyCount = 200;
     auto feed = [&]
     {
         t.inPeak[0] = 0.72f; t.inPeak[1] = 0.66f; t.inRms[0] = 0.22f; t.inRms[1] = 0.2f;
-        t.glueGrDb[0] = 2.1f; t.glueGrDb[1] = 1.2f; t.glueGrDb[2] = 0.7f;
+        t.glueGrDb[0] = 2.1f; t.glueGrDb[1] = 1.2f; t.glueGrDb[2] = 0.7f; t.detailUpDb = 2.4f;
         t.clipDb = 1.8f; t.limGrDb = 2.6f; t.analogDrive = 0.45f;
         t.stereoWidth = 0.62f; t.correlation = 0.48f;
         const float curve[24] = { 0.4f, 0.8f, 1.0f, 0.3f, -0.8f, -2.4f, -1.6f, -0.4f, 0.6f, 0.9f, 0.4f, -0.3f,
                                   -1.2f, -2.8f, -1.5f, -0.2f, 0.5f, 0.9f, 1.1f, 0.6f, -0.4f, -1.8f, -0.9f, 0.2f };
         for (size_t i = 0; i < 24; ++i) t.spectralCurveDb[i] = curve[i];
-        for (size_t i = 0; i < 32; ++i)
-            t.miniSpectrumDb[i] = -14.0f - 0.9f * static_cast<float>(i) + 6.0f * std::sin(static_cast<float>(i) * 0.7f);
-        t.lufsShort = -8.6f; t.lufsIntegrated = -9.4f; t.peakHoldDb = -1.1f; t.psr = 7.3f; t.meterCorrelation = 0.62f;
+        t.lufsShort = -8.6f; t.lufsMomentary = -7.9f; t.lufsIntegrated = -9.4f; t.lra = 5.2f;
+        t.peakHoldDb = -1.1f; t.psr = 7.3f; t.meterCorrelation = 0.62f;
+
+        // Signal de démonstration pour le spectre / goniomètre : kick, basse, accords, bruit rosé, image large
+        std::array<float, 2048> L {}, R {};
+        for (size_t i = 0; i < L.size(); ++i)
+        {
+            const double tt = static_cast<double>(demoPos++) / 48000.0;
+            const double twoPi = 2.0 * juce::MathConstants<double>::pi;
+            noiseA += 0.08f * (rnd.nextFloat() * 2.0f - 1.0f - noiseA);
+            noiseB += 0.08f * (rnd.nextFloat() * 2.0f - 1.0f - noiseB);
+            const float bassV = 0.35f * static_cast<float>(std::sin(twoPi * 55.0 * tt));
+            const float chord = 0.08f * static_cast<float>(std::sin(twoPi * 440.0 * tt) + std::sin(twoPi * 554.4 * tt) + std::sin(twoPi * 1318.5 * tt));
+            const float hats = 0.05f * (rnd.nextFloat() * 2.0f - 1.0f);
+            L[i] = bassV + chord + 0.25f * noiseA + 0.08f * noiseB + hats;
+            R[i] = bassV + 0.8f * chord + 0.25f * noiseA - 0.08f * noiseB + 0.7f * hats;
+        }
+        p->getScopeFifo().push(L.data(), R.data(), static_cast<int>(L.size()));
     };
+
+    if (argc > 3 && juce::String(argv[3]) == "auto")
+    {
+        // Un vrai AUTO sur 10 s de musique synthétique (kick + accords + bruit), cible Commerciale
+        const double sr = 48000.0;
+        juce::AudioBuffer<float> cap(2, static_cast<int>(sr * 10));
+        juce::Random noiseRng(3);
+        float z = 0.0f;
+        for (int i = 0; i < cap.getNumSamples(); ++i)
+        {
+            const double ts = i / sr, tb = std::fmod(ts, 0.5);
+            const double kick = std::sin(2.0 * juce::MathConstants<double>::pi * (50.0 + 120.0 * std::exp(-tb * 30.0)) * tb) * std::exp(-tb * 6.0);
+            const double ch = 0.3 * (std::sin(2 * juce::MathConstants<double>::pi * 220.0 * ts) + std::sin(2 * juce::MathConstants<double>::pi * 329.6 * ts));
+            z += 0.4f * (noiseRng.nextFloat() * 2.0f - 1.0f - z);
+            cap.setSample(0, i, 0.2f * static_cast<float>(0.7 * kick + 0.3 * ch) + 0.05f * z);
+            cap.setSample(1, i, 0.2f * static_cast<float>(0.7 * kick + 0.25 * ch) + 0.04f * z);
+        }
+        p->startAutoFromBuffer(cap, sr);
+        for (int k = 0; k < 3000 && p->getAutoState() != BigMasterAudioProcessor::AutoState::done
+                                 && p->getAutoState() != BigMasterAudioProcessor::AutoState::failed; ++k)
+        {
+            p->runAutoStep();
+            juce::Thread::sleep(20);
+        }
+        std::cout << p->getAutoMessage() << "\n";
+    }
 
     std::unique_ptr<BigMasterAudioProcessorEditor> ed(dynamic_cast<BigMasterAudioProcessorEditor*>(p->createEditor()));
     ed->setSize(BigMasterAudioProcessorEditor::kBaseWidth, BigMasterAudioProcessorEditor::kBaseHeight);
+    if (argc > 3 && juce::String(argv[3]) == "meters") ed->setMetersVisible(true);
     for (int i = 0; i < 40; ++i) { feed(); ed->refreshFromTelemetry(); }
 
     const auto img = ed->createComponentSnapshot(ed->getLocalBounds(), true, scale);

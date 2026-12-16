@@ -1,0 +1,105 @@
+name: Build et installateurs
+
+# Windows (VST3 + CLAP, installateur Inno Setup) et macOS universel arm64 + x86_64 (AU + VST3 + CLAP, .pkg).
+# Nom et version : BM_PRODUCT_NAME / BM_VERSION en tête de CMakeLists.txt, rien d'autre à modifier.
+# Les installateurs sont des « artifacts » du workflow (onglet Actions > ce run > Artifacts).
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  PLUGINVAL_VERSION: v1.0.4
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dépendances (versions figées dans scripts/deps.txt)
+        shell: bash
+        run: scripts/fetch_deps.sh
+
+      - name: Configuration
+        run: cmake -B build -S . -A x64 -DBM_COPY_AFTER_BUILD=OFF
+
+      - name: Compilation
+        run: cmake --build build --config Release --parallel
+
+      - name: Tests unitaires
+        run: build\tests\Release\BigMasterTests.exe
+
+      - name: pluginval niveau 5 (VST3)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/download/$env:PLUGINVAL_VERSION/pluginval_Windows.zip" -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          $vst3 = (Resolve-Path "build\BigMaster_artefacts\Release\VST3\*.vst3").Path
+          $p = Start-Process pluginval\pluginval.exe -Wait -PassThru -NoNewWindow -ArgumentList @(
+                 '--strictness-level','5','--validate-in-process','--skip-gui-tests','--timeout-ms','900000',
+                 '--output-dir','pluginval-log','--validate',"`"$vst3`"")
+          if ($p.ExitCode -ne 0) { Get-ChildItem pluginval-log | Get-Content; exit 1 }
+
+      - name: Installateur Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+          .\scripts\make_installer.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BigMaster-Windows
+          path: installer/Output/*.exe
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dépendances (versions figées dans scripts/deps.txt)
+        run: scripts/fetch_deps.sh
+
+      - name: Configuration (universel, macOS 11+)
+        run: >
+          cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          -DBM_COPY_AFTER_BUILD=OFF
+
+      - name: Compilation
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Tests unitaires
+        run: build/tests/BigMasterTests
+
+      - name: Binaire universel ?
+        run: lipo -info "build/BigMaster_artefacts/Release/VST3/Big Master.vst3/Contents/MacOS/Big Master"
+
+      - name: auval + pluginval niveau 5 (AU et VST3)
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/BigMaster_artefacts/Release/AU/Big Master.component" ~/Library/Audio/Plug-Ins/Components/
+          codesign --force --deep --sign - ~/Library/Audio/Plug-Ins/Components/"Big Master.component"
+          killall -9 AudioComponentRegistrar || true
+          auval -a | grep -i "BgAu" || true
+          auval -strict -v aufx BgMs BgAu
+          curl -sSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_macOS.zip"
+          unzip -q pluginval.zip
+          PV=pluginval.app/Contents/MacOS/pluginval
+          $PV --strictness-level 5 --validate-in-process --skip-gui-tests --timeout-ms 900000 \
+              --validate "build/BigMaster_artefacts/Release/VST3/Big Master.vst3"
+          $PV --strictness-level 5 --validate-in-process --skip-gui-tests --timeout-ms 900000 \
+              --validate ~/Library/Audio/Plug-Ins/Components/"Big Master.component"
+
+      - name: Paquet .pkg
+        run: scripts/package_mac.sh build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BigMaster-macOS
+          path: installer/Output/*.pkg

@@ -2,9 +2,11 @@
 //
 //   bigmaster-cli in.wav out.wav [id=valeur ...]   traite un fichier (latence compensée) et affiche les niveaux
 //   bigmaster-cli --bench [sr] [bloc] [id=valeur ...] mesure le CPU (% d'un cœur), chaîne complète
+//   bigmaster-cli --auto in.wav [reference.wav|cible.json]  AUTO sur les 10 s les plus fortes, affiche le réglage
 //
 // Les id sont ceux de Source/Params.h (ex. glue=40 limiterClean=1 color=100).
 #include "PluginProcessor.h"
+#include "Auto/AutoEngine.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
 #include <random>
@@ -59,19 +61,28 @@ namespace
         juce::MidiBuffer midi;
         std::mt19937 rng(1);
         std::uniform_real_distribution<float> d(-0.5f, 0.5f);
-        const int seconds = 30;
+        // Mesure stable : thread épinglé sur le 1er cœur (cœur « performance » sur les CPU hybrides Intel),
+        // priorité haute, médiane de 3 passes de 10 s.
+        juce::Thread::setCurrentThreadAffinityMask(1);
+        juce::Process::setPriority(juce::Process::HighPriority);
+        const int seconds = 10;
         const int numBlocks = static_cast<int>(sr * seconds / block);
-
-        double cpuTime = 0.0;
-        for (int b = 0; b < numBlocks; ++b)
+        std::vector<double> runs;
+        for (int run = 0; run < 3; ++run)
         {
-            for (int ch = 0; ch < 2; ++ch)
-                for (int i = 0; i < block; ++i) buf.setSample(ch, i, d(rng));
-            const auto t0 = juce::Time::getHighResolutionTicks();
-            p->processBlock(buf, midi);
-            cpuTime += juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0);
+            double cpuTime = 0.0;
+            for (int b = 0; b < numBlocks; ++b)
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int i = 0; i < block; ++i) buf.setSample(ch, i, d(rng));
+                const auto t0 = juce::Time::getHighResolutionTicks();
+                p->processBlock(buf, midi);
+                cpuTime += juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0);
+            }
+            runs.push_back(100.0 * cpuTime / seconds);
         }
-        std::cout << "CPU : " << juce::String(100.0 * cpuTime / seconds, 2) << " % d'un coeur ("
+        std::sort(runs.begin(), runs.end());
+        std::cout << "CPU : " << juce::String(runs[1], 2) << " % d'un coeur ("
                   << sr << " Hz, bloc " << block << ", latence " << p->getLatencySamples() << " ech.)\n";
         return 0;
     }
@@ -80,16 +91,88 @@ namespace
 int main(int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
+    BigMasterAudioProcessor::loadUserDefaultOnCreate = false;   // résultats indépendants du réglage par défaut perso
     juce::StringArray args;
     for (int i = 1; i < argc; ++i) args.add(juce::String::fromUTF8(argv[i]));
 
     if (args.size() >= 1 && args[0] == "--bench")
         return bench(args);
 
+    if (args.size() >= 4 && args[0] == "--profile")    // --profile in.wav debut_s duree_s : signature AUTO d'un passage
+    {
+        juce::AudioFormatManager afm;
+        afm.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> rd(afm.createReaderFor(juce::File::getCurrentWorkingDirectory().getChildFile(args[1])));
+        if (rd == nullptr) return 1;
+        const double sr = rd->sampleRate;
+        const int st = static_cast<int>(args[2].getDoubleValue() * sr), len = static_cast<int>(args[3].getDoubleValue() * sr);
+        juce::AudioBuffer<float> b(2, len);
+        rd->read(&b, 0, len, st, true, true);
+        const auto g = bm::autom::analyse(b, sr);
+        std::cout << "LUFS " << juce::String(g.lufsSMax, 1) << " PSR " << juce::String(g.peakDb - g.lufsSMax, 1) << " SM "
+                  << juce::String(g.sideToMidDb, 1) << " | ";
+        for (auto v : g.bandsDb) std::cout << juce::String(v, 1) << " ";
+        std::cout << "\n";
+        return 0;
+    }
+
+    if (args.size() >= 2 && args[0] == "--auto")
+    {
+        juce::AudioFormatManager afm;
+        afm.registerBasicFormats();
+        const auto inF = juce::File::getCurrentWorkingDirectory().getChildFile(args[1]);
+        std::unique_ptr<juce::AudioFormatReader> rd(afm.createReaderFor(inF));
+        if (rd == nullptr) { std::cerr << "Impossible de lire " << args[1] << "\n"; return 1; }
+        const double sr = rd->sampleRate;
+        const int n = static_cast<int>(rd->lengthInSamples);
+        juce::AudioBuffer<float> all(2, n);
+        rd->read(&all, 0, n, 0, true, true);
+        if (rd->numChannels == 1) all.copyFrom(1, 0, all, 0, 0, n);
+        auto target = bm::autom::Target::commercial();
+        auto character = bm::autom::Character::balanced;
+        if (args.contains("clean")) { character = bm::autom::Character::clean; args.removeString("clean"); }
+        if (args.contains("punch")) { character = bm::autom::Character::punch; args.removeString("punch"); }
+        if (args.size() >= 3)
+        {
+            const auto tf = juce::File::getCurrentWorkingDirectory().getChildFile(args[2]);
+            juce::String err;
+            const bool ok = tf.hasFileExtension("json") ? bm::autom::Target::fromJson(tf.loadFileAsString(), target)
+                                                        : bm::autom::targetFromReferenceFile(tf, target, err);
+            if (! ok) { std::cerr << "Cible illisible : " << err << "\n"; return 1; }
+        }
+        const int len = std::min(n, static_cast<int>(sr * 10.0));
+        const int start = bm::autom::loudestWindowStart(all, sr, 10.0);
+        juce::AudioBuffer<float> cap(2, len);
+        for (int ch = 0; ch < 2; ++ch) cap.copyFrom(ch, 0, all, ch, start, len);
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        const auto r = bm::autom::optimise(cap, sr, target, {}, nullptr, nullptr, nullptr, character);
+        const auto secs = (juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0;
+        auto show = [](const char* what, const bm::autom::Signature& g)
+        {
+            std::cout << what << " : LUFS S max " << juce::String(g.lufsSMax, 1) << ", crete " << juce::String(g.peakDb, 2)
+                      << " dB, PSR " << juce::String(g.peakDb - g.lufsSMax, 1) << ", Side/Mid " << juce::String(g.sideToMidDb, 1)
+                      << " dB, grave " << juce::String(g.meanBands(bm::autom::kLowFrom, bm::autom::kLowTo), 1)
+                      << " dB, air " << juce::String(g.meanBands(bm::autom::kAirFrom, bm::autom::kAirTo), 1)
+                      << " dB, rugosite " << juce::String(g.roughness(), 2) << "\n";
+        };
+        std::cout << "Cible " << target.name << " : " << juce::String(target.lufsShort, 1) << " LUFS S, Side/Mid "
+                  << juce::String(target.sideToMidDb, 1) << " dB, grave " << juce::String(target.meanBands(bm::autom::kLowFrom, bm::autom::kLowTo), 1)
+                  << " dB, air " << juce::String(target.meanBands(bm::autom::kAirFrom, bm::autom::kAirTo), 1) << " dB\n";
+        std::cout << "Passage analyse : " << juce::String(start / sr, 1) << " s -> " << juce::String((start + len) / sr, 1) << " s\n";
+        show("Entree", r.input);
+        if (! r.ok) { std::cerr << "Echec : " << r.message << "\n"; return 1; }
+        show("Sortie", r.output);
+        std::cout << "Reglage (" << r.passes << " passes, " << juce::String(secs, 1) << " s) :";
+        for (const auto& [id, v] : r.settings) std::cout << " " << id << "=" << juce::String(v, 1);
+        std::cout << "\n";
+        return 0;
+    }
+
     if (args.size() < 2)
     {
         std::cout << "Usage : bigmaster-cli in.wav out.wav [id=valeur ...]\n"
-                     "        bigmaster-cli --bench [sr] [bloc] [id=valeur ...]\n";
+                     "        bigmaster-cli --bench [sr] [bloc] [id=valeur ...]\n"
+                     "        bigmaster-cli --auto in.wav [reference.wav|cible.json] [clean|punch]\n";
         return 1;
     }
 

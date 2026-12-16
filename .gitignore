@@ -4,6 +4,7 @@ external/
 tools/pluginval/
 tools/*.zip
 Installer/Output/
+installer/Output/
 *.user
 .vs/
 .DS_Store

@@ -434,27 +434,44 @@ public:
 
     // Personnage BigVoix (œil, sourcil, bouche avec la dent en or), recomposé pour
     // tenir dans le bandeau d'en-tête horizontal. `intensity` 0..1 l'énerve.
+    // Animations légères de la mascotte (toutes à 0 = image fixe).
+    struct MascotAnim
+    {
+        float blink = 0.0f;     // 0 œil ouvert … 1 fermé
+        float look = 0.0f;      // −1 … +1 : pupille vers la gauche / la droite
+        float bounce = 0.0f;    // 0 … 1 : la bouche s'ouvre avec les coups de grosse caisse
+        float sparkle = 0.0f;   // 0 … 1 : éclat de la dent en or (fin d'AUTO)
+    };
+
     static void drawHeaderMascot(juce::Graphics& g, const juce::Rectangle<float>& box, float intensity,
-                                 bool bypassed, juce::Path& outMouthHitPath)
+                                 bool bypassed, juce::Path& outMouthHitPath, const MascotAnim& anim = {})
     {
         using namespace BMColors;
         intensity = bypassed ? 0.05f : std::clamp(intensity, 0.1f, 1.0f);
+        const float blinkK = 1.0f - 0.9f * std::clamp(anim.blink, 0.0f, 1.0f);
         const float w = box.getWidth(), h = box.getHeight();
         const float x0 = box.getX(), y0 = box.getY();
 
         // Œil
         const float eyeCx = x0 + w * 0.30f, eyeCy = y0 + h * 0.30f;
-        const float eyeRx = w * 0.15f, eyeRy = h * (0.16f + 0.04f * intensity);
+        const float eyeRx = w * 0.15f, eyeRy = h * (0.16f + 0.04f * intensity) * blinkK;
         juce::Path eye;
         eye.addEllipse(eyeCx - eyeRx, eyeCy - eyeRy, eyeRx * 2.0f, eyeRy * 2.0f);
         g.setColour(bypassed ? textDisabled : juce::Colours::white);
         g.fillPath(eye);
 
         const float pupilR = eyeRx * (0.36f - 0.08f * intensity);
-        g.setColour(bgEdge);
-        g.fillEllipse(eyeCx + eyeRx * 0.18f - pupilR, eyeCy - pupilR * 0.6f, pupilR * 2.0f, pupilR * 2.0f);
-        g.setColour(juce::Colours::white);
-        g.fillEllipse(eyeCx + eyeRx * 0.26f - pupilR * 0.35f, eyeCy - pupilR * 0.95f, pupilR * 0.6f, pupilR * 0.6f);
+        const float px = eyeCx + eyeRx * (0.18f + 0.30f * std::clamp(anim.look, -1.0f, 1.0f));
+        if (blinkK > 0.35f)
+        {
+            g.saveState();
+            g.reduceClipRegion(eye);
+            g.setColour(bgEdge);
+            g.fillEllipse(px - pupilR, eyeCy - pupilR * 0.6f, pupilR * 2.0f, pupilR * 2.0f);
+            g.setColour(juce::Colours::white);
+            g.fillEllipse(px + eyeRx * 0.08f - pupilR * 0.35f, eyeCy - pupilR * 0.95f, pupilR * 0.6f, pupilR * 0.6f);
+            g.restoreState();
+        }
 
         // Sourcil incliné (plus froncé quand ça pousse)
         const float tilt = h * (0.05f + 0.11f * intensity);
@@ -473,7 +490,7 @@ public:
 
         // Bouche
         const float mouthX = x0 + w * 0.06f, mouthY = y0 + h * 0.58f;
-        const float mouthW = w * 0.62f,      mouthH = h * (0.27f + 0.10f * intensity);
+        const float mouthW = w * 0.62f,      mouthH = h * (0.27f + 0.10f * intensity + 0.07f * std::clamp(anim.bounce, 0.0f, 1.0f));
         outMouthHitPath.clear();
         outMouthHitPath.startNewSubPath(mouthX, mouthY + mouthH * 0.15f);
         outMouthHitPath.cubicTo(mouthX + mouthW * 0.45f, mouthY - mouthH * 0.10f,
@@ -500,10 +517,11 @@ public:
                 juce::ColourGradient shiny(goldTooth, tr.getX(), tr.getY(), knobHighlight, tr.getRight(), tr.getBottom(), true);
                 g.setGradientFill(shiny);
                 g.fillRoundedRectangle(tr, 3.0f);
-                const float sx = tr.getCentreX(), sy = tr.getCentreY(), s = tr.getWidth() * 0.28f;
-                g.setColour(juce::Colours::white);
-                g.drawLine(sx - s, sy, sx + s, sy, 1.4f);
-                g.drawLine(sx, sy - s, sx, sy + s, 1.4f);
+                const float sx = tr.getCentreX(), sy = tr.getCentreY();
+                const float s = tr.getWidth() * (0.28f + 0.35f * std::clamp(anim.sparkle, 0.0f, 1.0f));
+                g.setColour(juce::Colours::white.withAlpha(0.8f + 0.2f * anim.sparkle));
+                g.drawLine(sx - s, sy, sx + s, sy, 1.4f + anim.sparkle);
+                g.drawLine(sx, sy - s, sx, sy + s, 1.4f + anim.sparkle);
             }
             else
             {
@@ -517,5 +535,15 @@ public:
         g.restoreState();
         g.setColour(bypassed ? knobInactiveTop : woodDarkBg);
         g.strokePath(outMouthHitPath, juce::PathStrokeType(3.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        if (anim.sparkle > 0.01f && ! bypassed)
+        {
+            // Étoile qui jaillit de la dent en or
+            const float sx = mouthX + 2.5f * toothW, sy = mouthY - 4.0f, r = 9.0f * anim.sparkle;
+            g.setColour(goldTooth.withAlpha(anim.sparkle));
+            g.drawLine(sx - r, sy, sx + r, sy, 1.6f);
+            g.drawLine(sx, sy - r, sx, sy + r, 1.6f);
+            g.drawLine(sx - r * 0.5f, sy - r * 0.5f, sx + r * 0.5f, sy + r * 0.5f, 1.0f);
+            g.drawLine(sx - r * 0.5f, sy + r * 0.5f, sx + r * 0.5f, sy - r * 0.5f, 1.0f);
+        }
     }
 };

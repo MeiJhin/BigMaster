@@ -207,7 +207,7 @@ public:
         juce::Path p;
         for (int i = 0; i < kBands; ++i)
         {
-            const float hz = 25.0f * std::pow(2.0f, static_cast<float>(i) / 3.0f);
+            const float hz = static_cast<float>(40.0 * std::pow(400.0, i / 23.0));   // = bm::SpectralBands::centerHz
             const float x = xOfHz(hz), y = yOf(curve[static_cast<size_t>(i)]);
             if (i == 0) p.startNewSubPath(r.getX() + 2.0f, y);
             p.lineTo(x, y);
@@ -290,7 +290,7 @@ private:
 // ---------------------------------------------------------------------------
 // Cellule de mesure de la barre du bas : nom, valeur, verdict coloré.
 // ---------------------------------------------------------------------------
-class MetricCell final : public juce::Component
+class MetricCell final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     explicit MetricCell(juce::String title) : name(std::move(title)) {}

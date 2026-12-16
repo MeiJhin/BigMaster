@@ -2,6 +2,10 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+// Texte accentué : "Réglage"_u. Les sources sont en UTF-8, mais juce::String("…") lit de l'ASCII
+// (les accents s'afficheraient « Ã© ») : tout texte non ASCII passe par ce suffixe.
+inline juce::String operator""_u(const char* s, std::size_t n) { return juce::String::fromUTF8(s, static_cast<int>(n)); }
+
 // ---------------------------------------------------------------------------
 // Tous les paramètres de Big Master. Les identifiants sont figés : les changer
 // casserait les sessions et les automations existantes.
@@ -47,6 +51,7 @@ namespace BMParamIDs
     // Écoute / options
     inline constexpr const char* monitor     = "monitor";
     inline constexpr const char* analogOS    = "analogOversampling";
+    inline constexpr const char* analogModel = "analogModel";   // caractère ANALOG : WARM / BASS / PUNCH / ADAPT
 }
 
 namespace BMChoices
@@ -61,6 +66,7 @@ namespace BMChoices
 
     inline const juce::StringArray monitor { "None", "Mono", "Sides", "Laptop", "Smartphone", "Car", "Home Cinema" };
     inline const juce::StringArray analogOS { "x2", "x4" };
+    inline const juce::StringArray analogModel { "WARM", "BASS", "PUNCH", "ADAPT" };
 }
 
 namespace BMParams
@@ -131,6 +137,7 @@ namespace BMParams
 
         p.push_back(std::make_unique<PC>(juce::ParameterID { monitor, 1 },  "Monitor", BMChoices::monitor, 0));
         p.push_back(std::make_unique<PC>(juce::ParameterID { analogOS, 1 }, "Analog Oversampling", BMChoices::analogOS, 0));
+        p.push_back(std::make_unique<PC>(juce::ParameterID { analogModel, 1 }, "Analog Model", BMChoices::analogModel, 3));
 
         return { p.begin(), p.end() };
     }
