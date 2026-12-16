@@ -22,7 +22,7 @@ jobs:
 
       - name: Dépendances (versions figées dans scripts/deps.txt)
         shell: bash
-        run: scripts/fetch_deps.sh
+        run: bash -x scripts/fetch_deps.sh
 
       - name: Configuration
         run: cmake -B build -S . -A x64 -DBM_COPY_AFTER_BUILD=OFF
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Dépendances (versions figées dans scripts/deps.txt)
-        run: scripts/fetch_deps.sh
+        run: bash -x scripts/fetch_deps.sh
 
       - name: Configuration (universel, macOS 11+)
         run: >
@@ -97,7 +97,7 @@ jobs:
               --validate ~/Library/Audio/Plug-Ins/Components/"Big Master.component"
 
       - name: Paquet .pkg
-        run: scripts/package_mac.sh build
+        run: bash scripts/package_mac.sh build
 
       - uses: actions/upload-artifact@v4
         with:
