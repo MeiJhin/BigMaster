@@ -163,7 +163,7 @@
   - Reste coûteux et assumé : Spectral HQ garde son moteur FFT même module éteint (latence constante).
 - **Installateur Windows** : `installer/BigMaster.iss.in` → CMake génère `build/installer/BigMaster.iss` (nom, version, chemins) ; `.\scripts\make_installer.ps1` (Inno Setup 6 ou 7) → `installer/Output/Big Master 0.1.0 Windows.exe`. VST3 et CLAP dans `Common Files`, LISEZMOI affiché, `Documents/Big Master` jamais supprimé.
 - **Paquet macOS** : `scripts/package_mac.sh` (AU + VST3 + CLAP, signature ad hoc, choix des formats, LISEZMOI, macOS 11+, arm64 + x86_64).
-- **CI GitHub** : `.github/workflows/build.yml` — Windows (build, tests, pluginval 5 VST3, installateur) et macOS 14 (build universel, tests, `lipo`, auval strict, pluginval 5 AU + VST3, .pkg). Installateurs en artifacts. Pas encore lancée : le projet n'a pas de dépôt GitHub.
+- **CI GitHub** : `.github/workflows/build.yml` — Windows (build, tests, pluginval 5 VST3, installateur) et macOS (build universel, tests, `lipo`, auval strict, pluginval 5 AU + VST3, .pkg). Installateurs en artifacts. Pas encore lancée : le projet n'a pas de dépôt GitHub.
 - **LISEZMOI.txt** : installation (Windows SmartScreen, Gatekeeper), prise en main, modules, AUTO, latence/CPU, fichiers, dépannage.
 - Leçon BigVoix appliquée : la version était recopiée à la main dans 3 fichiers → ici tout vient de `BM_VERSION`.
 
