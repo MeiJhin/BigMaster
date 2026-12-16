@@ -8,6 +8,7 @@ on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+    paths-ignore: [ '**.md', 'docs/**' ]   # la documentation seule ne relance pas une heure de build
   pull_request:
   workflow_dispatch:
 

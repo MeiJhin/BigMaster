@@ -21,6 +21,8 @@ L'utilisateur est chef de produit et ne code pas : **répondre en français**, v
 - Étages non linéaires : **latence nulle (option A validée)** → anti-aliasing par antidérivée (ADAA) + suréchantillonnage à phase minimale, aucune latence déclarée.
 - UI ↔ audio : `BMTelemetry` (atomiques ; crêtes = max depuis la dernière lecture, l'UI fait `exchange(0)`). FIFO sans verrou pour les gros flux (spectres). AUTO et analyses dans un thread séparé.
 - Pas de `/arch:AVX2` (plantait BigVoix sur les vieux CPU).
+- Le code doit aussi compiler avec Clang (macOS) : pas d'argument par défaut `= {}` construisant une structure imbriquée dans sa propre classe, scripts `.sh` en mode exécutable (`git update-index --chmod=+x`).
+- Dépôt : https://github.com/MeiJhin/BigMaster (public). Ne pousser qu'avec l'accord de l'utilisateur.
 
 ## Build (Windows, PowerShell, depuis la racine)
 ```powershell

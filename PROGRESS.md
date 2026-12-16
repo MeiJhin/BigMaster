@@ -16,7 +16,7 @@
 | 8 | Match, Auto Input, A/B, Undo/Redo, défaut, presets | ✅ validé (2026-12-16 ; Undo/Redo et réouverture du projet à confirmer) |
 | 9 | AUTO (+ caractères Clean / Punch) | ✅ validé (2026-12-16) |
 | 10 | Habillage final (animations, tailles) | ✅ validé (2026-12-16) |
-| 11 | CI GitHub, installateurs, LISEZMOI, optimisation CPU | en cours : prêt localement, CI à lancer sur GitHub |
+| 11 | CI GitHub, installateurs, LISEZMOI, optimisation CPU | fait, à valider (installateurs à tester) |
 
 ## Étape 1 — ce qui marche
 - Projet CMake + JUCE 9.0.6, formats VST3 + CLAP (AU sur Mac plus tard), 0 warning.
@@ -163,7 +163,9 @@
   - Reste coûteux et assumé : Spectral HQ garde son moteur FFT même module éteint (latence constante).
 - **Installateur Windows** : `installer/BigMaster.iss.in` → CMake génère `build/installer/BigMaster.iss` (nom, version, chemins) ; `.\scripts\make_installer.ps1` (Inno Setup 6 ou 7) → `installer/Output/Big Master 0.1.0 Windows.exe`. VST3 et CLAP dans `Common Files`, LISEZMOI affiché, `Documents/Big Master` jamais supprimé.
 - **Paquet macOS** : `scripts/package_mac.sh` (AU + VST3 + CLAP, signature ad hoc, choix des formats, LISEZMOI, macOS 11+, arm64 + x86_64).
-- **CI GitHub** : `.github/workflows/build.yml` — Windows (build, tests, pluginval 5 VST3, installateur) et macOS (build universel, tests, `lipo`, auval strict, pluginval 5 AU + VST3, .pkg). Installateurs en artifacts. Pas encore lancée : le projet n'a pas de dépôt GitHub.
+- **CI GitHub** : dépôt https://github.com/MeiJhin/BigMaster (public : minutes Actions gratuites ; en privé, 1 min macOS = 10 min du quota). `.github/workflows/build.yml` — Windows (build, tests, pluginval 5 VST3, installateur, ~16 min) et macOS (build universel x86_64 + arm64, tests, `lipo`, auval strict, pluginval 5 VST3 + AU vérifiés par « SUCCESS », .pkg, ~45 min). Tout est vert depuis le run 49870305159. Installateurs : onglet Actions > run > Artifacts (connexion GitHub requise, conservés 90 jours).
+  - Pièges rencontrés : image `macos-14` refusée, file d'attente arm64 saturée → runner `macos-15-intel` (le binaire reste universel) ; scripts `.sh` sans bit exécutable ; Clang refuse un argument par défaut `= {}` d'une structure imbriquée dans sa propre classe (MSVC l'accepte) ; téléchargements GitHub parfois en erreur 5xx → 5 essais.
+  - Un commit qui ne touche que `*.md` ou `docs/` ne relance pas la CI.
 - **LISEZMOI.txt** : installation (Windows SmartScreen, Gatekeeper), prise en main, modules, AUTO, latence/CPU, fichiers, dépannage.
 - Leçon BigVoix appliquée : la version était recopiée à la main dans 3 fichiers → ici tout vient de `BM_VERSION`.
 
