@@ -30,10 +30,11 @@ if (APPLE)
 endif()
 
 juce_add_plugin(BigMaster
-    # « Big Suite » : éditeur ET catégorie de tous les plug-ins de l'utilisateur (dossier commun dans les DAW).
+    # Identité de tous les plug-ins : suite « Big Suite » (éditeur + catégorie = dossier commun dans les DAW),
+    # faits par Big Stealth, entreprise BigAudio (copyright, installateur, menu).
     # Les codes PLUGIN_MANUFACTURER_CODE / PLUGIN_CODE ne changent jamais (projets existants).
     COMPANY_NAME "Big Suite"
-    COMPANY_COPYRIGHT "Copyright (c) 2026 BigAudio"
+    COMPANY_COPYRIGHT "Copyright (c) 2026 BigAudio - Big Suite par Big Stealth"
     BUNDLE_ID "com.bigaudio.bigmaster"
     PLUGIN_MANUFACTURER_CODE BgAu
     PLUGIN_CODE BgMs

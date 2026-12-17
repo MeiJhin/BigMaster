@@ -697,7 +697,7 @@ void BigMasterAudioProcessorEditor::showMainMenu()
     m.addSeparator();
     const int lat = proc.getTelemetry().latencySamples.load();
     m.addItem(2, "Latence : " + juce::String(proc.getLatencyMs(), 2) + " ms (" + juce::String(lat) + " éch.)"_u, false);
-    m.addItem(3, juce::String(JucePlugin_Name) + " v" JucePlugin_VersionString " - " JucePlugin_Manufacturer, false);
+    m.addItem(3, juce::String(JucePlugin_Name) + " v" JucePlugin_VersionString " - Big Suite par Big Stealth (BigAudio)", false);
 
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&menuBtn),
                     [this](int r)

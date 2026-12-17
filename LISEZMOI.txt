@@ -1,4 +1,5 @@
-﻿BIG MASTER — mastering / bus master tout-en-un (BigAudio)
+﻿BIG MASTER — mastering / bus master tout-en-un
+Big Suite, par Big Stealth (BigAudio)
 =========================================================
 
 Big Master est un plug-in de mastering à latence nulle par défaut, pensé pour

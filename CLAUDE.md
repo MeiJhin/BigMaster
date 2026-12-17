@@ -12,7 +12,7 @@ L'utilisateur est chef de produit et ne code pas : **répondre en français**, v
 - Windows 10+ x64, macOS 11+ universel. VST3, AU (Mac), CLAP (`clap-juce-extensions`). Pas d'AAX, pas de Standalone.
 - JUCE 9.0.6 + CMake + C++20, pas de Projucer. Versions des dépendances figées dans `scripts/deps.txt`.
 - Nom du produit et version : **uniquement** `BM_PRODUCT_NAME` / `BM_VERSION` en tête de `CMakeLists.txt`.
-- Éditeur et catégorie : **« Big Suite »** pour tous les plug-ins de l'utilisateur (`COMPANY_NAME`, `VST3_CATEGORIES "Fx" "Big Suite"`, `CLAP_FEATURES`). Ne jamais changer `PLUGIN_MANUFACTURER_CODE` / `PLUGIN_CODE` (projets existants).
+- Identité : suite **« Big Suite »**, faite par **Big Stealth**, entreprise **BigAudio** (copyright, éditeur de l'installateur, menu « Big Suite par Big Stealth (BigAudio) »). Éditeur et catégorie **« Big Suite »** pour tous les plug-ins de l'utilisateur (`COMPANY_NAME`, `VST3_CATEGORIES "Fx" "Big Suite"`, `CLAP_FEATURES`). Ne jamais changer `PLUGIN_MANUFACTURER_CODE` / `PLUGIN_CODE` (projets existants).
 
 ## Contraintes absolues
 - Texte accentué : toujours `"…"_u` (ou `juce::String::fromUTF8`), jamais `juce::String("é")` qui s'affiche « Ã© ».
