@@ -70,9 +70,9 @@ BigMasterAudioProcessorEditor::BigMasterAudioProcessorEditor(BigMasterAudioProce
         canvas.addAndMakeVisible(b);
     }
     aBtn.setToggleState(true, juce::dontSendNotification);
-    autoBtn.setTooltip(juce::String::fromUTF8("AUTO : joue le passage le plus fort, Big Master capture 10 s puis propose un réglage "
-                                              "complet vers la cible choisie (annulable avec la flèche Annuler)"));
-    autoBtn.onClick = [this] { showAutoMenu(); };
+    autoBtn.setTooltip(juce::String::fromUTF8("AUTO : ouvre l'écran AUTO (caractère, cible, capture de 10 s du passage le plus fort, "
+                                              "analyse, puis écoute avant / après)"));
+    autoBtn.onClick = [this] { onAutoButton(); };
 
     autoInputBtn.setTooltip("Auto Input : écoute 5 s de signal puis règle le gain d'entrée pour viser -11 LUFS (re-cliquer pour annuler)"_u);
     autoInputBtn.onClick = [this]
@@ -165,6 +165,8 @@ BigMasterAudioProcessorEditor::BigMasterAudioProcessorEditor(BigMasterAudioProce
     metersPanel.onClose = [this] { setMetersVisible(false); };
     metersPanel.onResetIntegrated = [this] { proc.getTelemetry().resetIntegrated.store(true); };
     canvas.addChildComponent(metersPanel);
+    autoPanel.onClose = [this] { setAutoPanelVisible(false); };
+    canvas.addChildComponent(autoPanel);
     lufsI.onDoubleClick = [this] { proc.getTelemetry().resetIntegrated.store(true); };
     lufsI.setTooltip("Double-clic : remise à zéro du LUFS intégré"_u);
     monitorBtn.setTooltip("Simulation d'écoute (approximation par courbes d'EQ, jamais imprimée dans l'export)"_u);
@@ -190,8 +192,24 @@ BigMasterAudioProcessorEditor::~BigMasterAudioProcessorEditor()
     setLookAndFeel(nullptr);
 }
 
+void BigMasterAudioProcessorEditor::setAutoPanelVisible(bool visible)
+{
+    if (visible && metersPanel.isVisible()) setMetersVisible(false);
+    autoPanel.setVisible(visible);
+    if (visible) { autoPanel.toFront(false); autoPanel.tick(proc.getTelemetry().lufsMomentary.load()); }
+    canvas.repaint();
+}
+
+void BigMasterAudioProcessorEditor::onAutoButton()
+{
+    // AUTO ouvre l'écran ; re-clic : ferme (pendant le déroulé, annule ; après l'analyse, garde le réglage)
+    if (! autoPanel.isVisible()) setAutoPanelVisible(true);
+    else autoPanel.closeRequested();
+}
+
 void BigMasterAudioProcessorEditor::setMetersVisible(bool visible)
 {
+    if (visible && autoPanel.isVisible()) setAutoPanelVisible(false);
     metersPanel.setVisible(visible);
     if (visible) metersPanel.toFront(false);
     metersBtn.setToggleState(visible, juce::dontSendNotification);
@@ -300,6 +318,7 @@ void BigMasterAudioProcessorEditor::layoutCanvas()
 
     // Barre du bas
     metersPanel.setBounds(8, 72, 664, 752);
+    autoPanel.setBounds(12, 164, 656, 644);
     monitorBtn.setBounds(12, 832, 80, 66);
     metersBtn.setBounds(94, 832, 86, 66);
     const int cellW = 97;
@@ -589,8 +608,7 @@ void BigMasterAudioProcessorEditor::paintCanvas(juce::Graphics& g)
 
 void BigMasterAudioProcessorEditor::paintCanvasOver(juce::Graphics& g)
 {
-    paintAutoBanner(g);
-    if (! paramOn(BMParamIDs::bypass))
+    if (! paramOn(BMParamIDs::bypass) || autoPanel.isVisible())
         return;
     g.setColour(juce::Colours::black.withAlpha(0.42f));
     g.fillRect(0, 160, kBaseWidth, 822 - 160);
@@ -679,7 +697,7 @@ void BigMasterAudioProcessorEditor::showMainMenu()
     m.addSeparator();
     const int lat = proc.getTelemetry().latencySamples.load();
     m.addItem(2, "Latence : " + juce::String(proc.getLatencyMs(), 2) + " ms (" + juce::String(lat) + " éch.)"_u, false);
-    m.addItem(3, juce::String(JucePlugin_Name) + " v" JucePlugin_VersionString " - BigAudio", false);
+    m.addItem(3, juce::String(JucePlugin_Name) + " v" JucePlugin_VersionString " - " JucePlugin_Manufacturer, false);
 
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&menuBtn),
                     [this](int r)
@@ -733,139 +751,9 @@ void BigMasterAudioProcessorEditor::refreshTopBar()
         autoBtn.repaint();
     }
     autoBtn.setAlpha(! busy || (frameCounter / 15) % 2 == 0 ? 1.0f : 0.7f);
-    const bool active = as != A::idle;
-    if (active || autoWasActive) canvas.repaint(140, 90, 450, 62);
-    autoWasActive = active;
-}
-
-void BigMasterAudioProcessorEditor::paintAutoBanner(juce::Graphics& g)
-{
-    using A = BigMasterAudioProcessor::AutoState;
-    const auto as = proc.getAutoState();
-    if (as == A::idle) return;
-    const juce::Rectangle<float> r(150.0f, 96.0f, 430.0f, 50.0f);   // sur le bandeau du logo
-    const bool fail = as == A::failed;
-    const auto accent = fail ? juce::Colour(0xFFF43F5E) : juce::Colour(0xFFFF2E63);
-    g.setColour(woodDarkBg.withAlpha(0.96f));
-    g.fillRoundedRectangle(r, 9.0f);
-    g.setColour(accent);
-    g.drawRoundedRectangle(r, 9.0f, 1.6f);
-
-    juce::String line1, line2;
-    const float prog = proc.getAutoProgress();
-    const auto tname = proc.getAutoTarget().name;
-    switch (as)
-    {
-        case A::readingReference: line1 = juce::String::fromUTF8("Analyse du morceau de référence…"); line2 = "Recherche de son passage le plus fort"; break;
-        case A::capturing:
-            line1 = prog <= 0.0f ? juce::String::fromUTF8("Lance la lecture sur le passage le plus fort du morceau")
-                                 : juce::String::fromUTF8("Capture du passage fort…");
-            line2 = juce::String::fromUTF8("Cible : ") + tname + juce::String::fromUTF8("  ·  re-clic sur AUTO pour annuler");
-            break;
-        case A::analysing: line1 = juce::String::fromUTF8("Recherche du meilleur réglage…"); line2 = juce::String::fromUTF8("Cible : ") + tname + juce::String::fromUTF8("  ·  la lecture peut continuer"); break;
-        case A::done: line1 = proc.getAutoMessage(); line2 = juce::String::fromUTF8("Réglage appliqué : ajuste à ton goût, ou la flèche Annuler (en haut) pour revenir"); break;
-        case A::failed: line1 = "AUTO impossible : " + proc.getAutoMessage(); line2 = juce::String::fromUTF8("Relance AUTO pendant la lecture du morceau"); break;
-        case A::idle: break;
-    }
-    g.setColour(juce::Colours::white);
-    g.setFont(makeFont(13.0f, true));
-    g.drawText(line1, r.withTrimmedLeft(14.0f).withTrimmedRight(14.0f).withHeight(24.0f).translated(0.0f, 3.0f), juce::Justification::centredLeft, true);
-    g.setColour(lavenderAccent.withAlpha(0.85f));
-    g.setFont(makeFont(10.5f, false));
-    g.drawText(line2, r.withTrimmedLeft(14.0f).withTrimmedRight(14.0f).withTrimmedTop(24.0f).withHeight(16.0f), juce::Justification::centredLeft, true);
-    if (as == A::capturing || as == A::analysing)
-    {
-        const auto bar = juce::Rectangle<float>(r.getX() + 10.0f, r.getBottom() - 6.0f, r.getWidth() - 20.0f, 3.0f);
-        g.setColour(juce::Colours::white.withAlpha(0.12f));
-        g.fillRoundedRectangle(bar, 1.5f);
-        g.setColour(accent);
-        g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * juce::jlimit(0.0f, 1.0f, prog)), 1.5f);
-    }
-}
-
-void BigMasterAudioProcessorEditor::showAutoMenu()
-{
-    using A = BigMasterAudioProcessor::AutoState;
-    const auto as = proc.getAutoState();
-    if (as == A::capturing || as == A::analysing || as == A::readingReference)
-    {
-        proc.cancelAuto();                                  // re-clic pendant l'AUTO = annuler
-        return;
-    }
-    const auto folder = bm::autom::targetsFolder();
-    const auto files = folder.findChildFiles(juce::File::findFiles, false, "*.json");
-    const auto cur = proc.getAutoTarget().name;
-
-    juce::PopupMenu m;
-    m.addItem(1, juce::String::fromUTF8("Lancer AUTO  (") + bm::autom::characterName(proc.getAutoCharacter()) + ", cible : " + cur + ")");
-    m.addSeparator();
-    m.addSectionHeader(juce::String::fromUTF8("Caractère"));
-    const auto ch = proc.getAutoCharacter();
-    m.addItem(30, juce::String::fromUTF8("Équilibré (Clip + Limiter)"), true, ch == bm::autom::Character::balanced);
-    m.addItem(31, "Clean (plus de limiteur, son plus propre)", true, ch == bm::autom::Character::clean);
-    m.addItem(32, "Punch (plus de clipper, attaques plus franches)", true, ch == bm::autom::Character::punch);
-    m.addSeparator();
-    m.addSectionHeader("Cible");
-    m.addItem(10, juce::String::fromUTF8("Commerciale (−9 LUFS, rap / pop moderne)"), true, cur == "Commerciale");
-    for (int i = 0; i < files.size(); ++i)
-        m.addItem(100 + i, files[i].getFileNameWithoutExtension(), true, files[i].getFileNameWithoutExtension() == cur);
-    m.addItem(20, juce::String::fromUTF8("Depuis un morceau de référence…"));
-    m.addItem(21, juce::String::fromUTF8("Enregistrer la cible actuelle"), cur != "Commerciale");
-    m.addItem(22, "Ouvrir le dossier des cibles (JSON modifiables)");
-
-    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&autoBtn),
-                    [this, files, folder](int r)
-                    {
-                        if (r == 1) proc.startAuto();
-                        else if (r >= 30 && r <= 32) { proc.setAutoCharacter(static_cast<bm::autom::Character>(r - 30)); proc.startAuto(); }
-                        else if (r == 10) proc.setAutoTarget(bm::autom::Target::commercial());
-                        else if (r >= 100 && r - 100 < files.size())
-                        {
-                            bm::autom::Target t;
-                            if (bm::autom::Target::fromJson(files[r - 100].loadFileAsString(), t))
-                            {
-                                t.name = files[r - 100].getFileNameWithoutExtension();
-                                proc.setAutoTarget(t);
-                            }
-                            else
-                                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Cible illisible",
-                                                                       juce::String::fromUTF8("Le fichier JSON n'a pas pu être lu : ") + files[r - 100].getFileName());
-                        }
-                        else if (r == 20)
-                        {
-                            refChooser = std::make_unique<juce::FileChooser>(juce::String::fromUTF8("Morceau de référence"), juce::File(),
-                                                                             "*.wav;*.aif;*.aiff;*.flac;*.mp3");
-                            refChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                                                    [this](const juce::FileChooser& fc)
-                                                    {
-                                                        const auto f = fc.getResult();
-                                                        if (f.existsAsFile()) proc.startAutoWithReference(f);
-                                                    });
-                        }
-                        else if (r == 21)
-                        {
-                            auto t = proc.getAutoTarget();
-                            auto name = t.name.fromFirstOccurrenceOf(": ", false, false);
-                            if (name.isEmpty()) name = t.name;
-                            folder.createDirectory();
-                            const auto f = folder.getChildFile(juce::File::createLegalFileName(name.trim()) + ".json");
-                            t.name = f.getFileNameWithoutExtension();
-                            if (f.replaceWithText(t.toJson())) proc.setAutoTarget(t);
-                        }
-                        else if (r == 22)
-                        {
-                            folder.createDirectory();
-                            const auto ex = folder.getChildFile("Commerciale perso.json");
-                            if (! ex.existsAsFile())
-                            {
-                                auto t = bm::autom::Target::commercial();
-                                t.name = "Commerciale perso";
-                                ex.replaceWithText(t.toJson());
-                            }
-                            folder.startAsProcess();
-                        }
-                        canvas.repaint();
-                    });
+    // L'écran AUTO s'ouvre de lui-même si un AUTO est en cours (éditeur rouvert, lancement par un test…)
+    if (as != A::idle && ! autoPanel.isVisible()) setAutoPanelVisible(true);
+    if (autoPanel.isVisible()) autoPanel.tick(proc.getTelemetry().lufsMomentary.load());
 }
 
 void BigMasterAudioProcessorEditor::showPresetMenu()

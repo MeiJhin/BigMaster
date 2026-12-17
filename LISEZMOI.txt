@@ -45,10 +45,10 @@ Désinstallation
 ----------------------------
   1. Mettez Big Master en dernier sur le bus master.
   2. Lancez la lecture sur le passage le plus fort (refrain, drop).
-  3. Cliquez sur AUTO > Lancer AUTO : 10 s de capture, quelques secondes
-     d'analyse, puis tous les réglages sont proposés.
-  4. Allumez Match et basculez avec Bypass pour comparer à volume égal.
-  5. Ajustez à l'oreille. La flèche Annuler (en haut) défait l'AUTO.
+  3. Cliquez sur AUTO puis LANCER LA CAPTURE : 10 s de capture, quelques
+     secondes d'analyse, puis le réglage proposé s'écoute tout de suite.
+  4. Comparez avec Avant / Après, puis Garder ce réglage (ou Annuler).
+  5. Ajustez à l'oreille. Match + Bypass comparent à volume égal.
 
 
 3. LES MODULES (dans l'ordre du signal)
@@ -75,7 +75,7 @@ EQ         Bass (grave serré) et Air (aigu doux, auto-compressé), ±9 dB.
 CLIP       Écrêteur doux, plafond −0,1 dB. Gain = quantité d'écrêtage.
 LIMITER    Gain = volume final. Plafond −0,3 dB.
            CL (Clean) : anticipation de 2 ms, moins de distorsion.
-           TP (True Peak) : plafond −1 dBTP. Sans CL, c'est un « meilleur
+           TP (True Peak, allumé par défaut) : plafond −1 dBTP. Sans CL, c'est un « meilleur
            effort » ; pour une livraison stricte à −1 dBTP, activez CL + TP.
 
 Barre du bas
@@ -89,22 +89,25 @@ Barre du bas
 
 4. LE MODE AUTO
 ---------------
-  Menu AUTO :
-  - Lancer AUTO : capture 10 s du signal (les blancs ne comptent pas), puis
-    une copie invisible du plug-in essaie jusqu'à 8 réglages et garde le
-    meilleur. La lecture n'est jamais interrompue. Re-cliquer sur AUTO
-    pendant la capture ou l'analyse annule.
-  - Caractère : Équilibré, Clean (le limiteur fait le travail, son lisse)
-    ou Punch (le clipper attaque les crêtes, plus d'impact).
-  - Cible :
-    * Commerciale : environ −9 LUFS court terme, image légèrement élargie,
-      équilibre spectral moyen de masters modernes.
-    * Depuis un morceau de référence (WAV, AIFF, FLAC, MP3) : Big Master
-      repère ses 10 s les plus fortes et vise le même volume, la même
-      largeur et le même équilibre grave / aigu.
-    * Enregistrer la cible actuelle / Ouvrir le dossier des cibles : les
-      cibles sont des fichiers JSON modifiables dans Documents/Big Master/
-      Cibles (volume, largeur, courbe par tiers d'octave).
+  Cliquez sur AUTO : un écran dédié remplace les modules, en 4 étapes.
+  1. Préparer : choisissez le caractère et la cible, lancez la lecture sur
+     le passage le plus fort, puis cliquez sur LANCER LA CAPTURE.
+     - Caractère : Équilibré, Clean (le limiteur fait le travail, son lisse)
+       ou Punch (le clipper attaque les crêtes, plus d'impact).
+     - Cible : Commerciale (environ −9 LUFS court terme, équilibre moyen de
+       masters modernes), Morceau de référence (WAV, AIFF, FLAC, MP3 : Big
+       Master repère ses 10 s les plus fortes et vise le même volume, la
+       même largeur et le même équilibre), ou Mes cibles (fichiers JSON
+       modifiables dans Documents/Big Master/Cibles).
+  2. Capturer : 10 s de signal brut, les blancs ne comptent pas.
+  3. Analyser : une copie invisible du plug-in essaie jusqu'à 8 réglages
+     et garde le meilleur. La lecture n'est jamais interrompue.
+  4. Écouter : le réglage est déjà appliqué. L'écran montre les mesures
+     avant / après, la courbe tonale et les réglages choisis.
+     Avant / Après : compare à l'oreille. Garder ce réglage : revient aux
+     modules pour affiner. Annuler l'AUTO : retour exact aux réglages
+     d'avant.
+  Re-cliquer sur AUTO ou sur X pendant la capture ou l'analyse annule.
   Honnêtement : l'AUTO ne compare pas à une base de données de milliers de
   morceaux. C'est un bon point de départ (entrée, volume, dynamique,
   équilibre), pas un réglage définitif.

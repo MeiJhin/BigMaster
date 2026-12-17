@@ -171,9 +171,13 @@ namespace bm
         // Branche Air : boost = 1 + a·HP(12 kHz), a = 10^(dB/20) − 1. La coupe est l'inverse
         // exact du boost (miroir en dB) : 1 − a/(1+a)·HP(12 kHz / (1+a)).
         struct AirBranch { double k, hz; };
+        // kAirScale : la branche est réglée 1,5 × plus fort que l'étiquette, parce que la
+        // somme en phase et le compresseur rognent le boost réel (« +6 » ≈ +6,5 dB à 16 kHz
+        // sur un bruit rose ; comparatif 2026-12-17 : l'original monte environ deux fois plus).
+        static constexpr double kAirScale = 1.5;
         static AirBranch airBranch(float db) noexcept
         {
-            const double a = std::pow(10.0, std::abs(db) / 20.0) - 1.0;
+            const double a = std::pow(10.0, kAirScale * std::abs(db) / 20.0) - 1.0;
             if (db >= 0.0f) return { a, kAirHz };
             return { -a / (1.0 + a), kAirHz / (1.0 + a) };
         }

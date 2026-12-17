@@ -699,13 +699,13 @@ int main()
             const auto o = run(*proc({ { BMParamIDs::air, 9.0f } }), airIn, 128);
             steadyBoost = gainDb(airIn, o, 16000.0, false);
             const float g1k = gainDb(airIn, o, 1000.0, false);
-            check(steadyBoost > 5.0f && steadyBoost < 9.5f && g1k < 0.4f && g1k > -0.05f,
+            check(steadyBoost > 9.0f && steadyBoost < 14.0f && g1k < 0.7f && g1k > -0.05f,   // Air 1,5 × (comparatif 2026-12-17)
                   "Air +9 : 16 kHz +" + fmt(steadyBoost) + " dB, 1 kHz +" + fmt(g1k) + " dB");
         }
         {
             const auto o = run(*proc({ { BMParamIDs::air, -9.0f } }), airIn, 128);
             const float g16 = gainDb(airIn, o, 16000.0, false), g1k = gainDb(airIn, o, 1000.0, false);
-            check(g16 < -5.0f && g16 > -9.5f && std::abs(g1k) < 0.4f, "Air -9 : 16 kHz " + fmt(g16) + " dB, 1 kHz " + fmt(g1k) + " dB");
+            check(g16 < -9.0f && g16 > -14.0f && std::abs(g1k) < 0.8f, "Air -9 : 16 kHz " + fmt(g16) + " dB, 1 kHz " + fmt(g1k) + " dB");
         }
         {
             // Rafales aiguës (« s ») 12 dB au-dessus du fond : la branche Air les remonte moins.
@@ -1125,6 +1125,38 @@ int main()
               + " Bass " + juce::String(v(BMParamIDs::bass), 1) + " Air " + juce::String(v(BMParamIDs::air), 1)
               + " Clip " + juce::String(v(BMParamIDs::clipGain), 1) + " Lim " + juce::String(v(BMParamIDs::limGain), 1)
               + " (" + p->getAutoMessage() + ")");
+        if (amp < 0.1f)
+        {
+            // Écran AUTO : Avant / Après bascule les réglages, « Annuler l'AUTO » revient à l'état d'origine
+            const float glueAfter = v(BMParamIDs::glue), inAfter = v(BMParamIDs::inputGain);
+            p->setAutoCompareBefore(true);
+            const bool beforeOk = std::abs(v(BMParamIDs::glue)) < 0.01f && std::abs(v(BMParamIDs::inputGain)) < 0.01f;
+            p->setAutoCompareBefore(false);
+            const bool afterOk = std::abs(v(BMParamIDs::glue) - glueAfter) < 0.01f && std::abs(v(BMParamIDs::inputGain) - inAfter) < 0.01f;
+            const bool stillDone = p->getAutoState() == BigMasterAudioProcessor::AutoState::done;
+            p->setAutoCompareBefore(true);
+            p->keepAuto();                                  // « Garder » pendant l'écoute Avant : garde quand même l'AUTO
+            const bool keepOk = p->getAutoState() == BigMasterAudioProcessor::AutoState::idle && std::abs(v(BMParamIDs::glue) - glueAfter) < 0.01f;
+            check(beforeOk && afterOk && stillDone && keepOk,
+                  "Ecran AUTO : Avant (Glue " + juce::String(0.0f, 0) + ") / Apres (Glue " + juce::String(glueAfter, 0)
+                  + ") reste en revue ; Garder conserve le reglage");
+            auto setP = [&](const char* id, float plain)
+            {
+                auto* prm = p->getAPVTS().getParameter(id);
+                prm->setValueNotifyingHost(prm->convertTo0to1(plain));
+            };
+            setP(BMParamIDs::glue, 10.0f);                  // l'utilisateur avait retouché à la main
+            setP(BMParamIDs::bass, -2.0f);
+            p->startAutoFromBuffer(cap, sr);
+            double s2 = 0.0;
+            runAuto(*p, s2);
+            const float glue2 = v(BMParamIDs::glue);
+            p->revertAuto();
+            check(p->getAutoState() == BigMasterAudioProcessor::AutoState::idle && std::abs(glue2 - 10.0f) > 5.0f
+                      && std::abs(v(BMParamIDs::glue) - 10.0f) < 0.01f && std::abs(v(BMParamIDs::bass) + 2.0f) < 0.01f,
+                  "Ecran AUTO : Annuler l'AUTO revient aux reglages d'avant (Glue 10 -> AUTO " + juce::String(glue2, 0) + " -> "
+                  + juce::String(v(BMParamIDs::glue), 0) + ", Bass " + juce::String(v(BMParamIDs::bass), 1) + ")");
+        }
         if (amp > 0.1f)
         {
             // Annulable par Undo
@@ -1179,6 +1211,10 @@ int main()
                 check(p->getAutoState() == BigMasterAudioProcessor::AutoState::capturing && p->getAutoProgress() > 0.45f && p->getAutoProgress() < 0.55f,
                       "AUTO capture en direct : 50 % apres 5 s de signal (blanc ignore), progression " + juce::String(p->getAutoProgress(), 2));
         }
+        int filled = 0;
+        for (int i = 0; i < BigMasterAudioProcessor::kAutoWaveSlices; ++i) filled += p->getAutoWave(i) > 0.01f ? 1 : 0;
+        check(filled > BigMasterAudioProcessor::kAutoWaveSlices * 9 / 10,
+              "Ecran AUTO : forme d'onde de la capture remplie (" + juce::String(filled) + " / " + juce::String(BigMasterAudioProcessor::kAutoWaveSlices) + " tranches)");
         p->runAutoStep();
         check(p->getAutoState() == BigMasterAudioProcessor::AutoState::analysing, "AUTO capture en direct : 10 s captures -> analyse lancee");
         p->cancelAuto();

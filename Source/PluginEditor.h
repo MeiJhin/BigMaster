@@ -5,6 +5,7 @@
 #include "GUI/BigMasterLookAndFeel.h"
 #include "GUI/Widgets.h"
 #include "GUI/MetersPanel.h"
+#include "GUI/AutoPanel.h"
 
 // Bouton à deux lignes (titre + valeur), style cellule de mesure — utilisé pour Monitor.
 class ValueButton final : public juce::Button
@@ -34,6 +35,8 @@ public:
     void refreshFromTelemetry();
     // Ouvre / ferme la fenêtre Meters (public pour l'outil de maquette).
     void setMetersVisible(bool visible);
+    // Ouvre / ferme l'écran AUTO (public pour l'outil de maquette).
+    void setAutoPanelVisible(bool visible);
 
 private:
     // Le canevas porte tout le dessin à l'échelle 1 ; il est agrandi d'un bloc par une transformation.
@@ -59,8 +62,7 @@ private:
     void showMonitorMenu();
     void showPresetMenu();
     void showSavePresetDialog();
-    void showAutoMenu();
-    void paintAutoBanner(juce::Graphics& g);
+    void onAutoButton();
     void refreshTopBar();
     void setParam(const char* id, float plainValue);
     bool paramOn(const char* id) const;
@@ -119,8 +121,7 @@ private:
     MetersButton metersBtn;
     ScopeAnalyser analyser;
     MetersPanel metersPanel;
-    std::unique_ptr<juce::FileChooser> refChooser;
-    bool autoWasActive = false;
+    AutoPanel autoPanel { proc };
     int analyseCounter = 0;
     MetricCell lufsS { "LUFS S" }, lufsI { "LUFS I" }, peakCell { "PEAK" }, dynCell { "DYNAMICS" }, stereoCell { "STEREO" };
 

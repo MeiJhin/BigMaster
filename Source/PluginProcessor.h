@@ -17,6 +17,7 @@
 #include "DSP/Monitor.h"
 #include "Auto/AutoAnalysis.h"
 #include <thread>
+#include <map>
 
 namespace bm::autom { struct Result; }
 
@@ -200,6 +201,18 @@ public:
     bm::autom::Character getAutoCharacter() const noexcept { return autoCharacter; }
     void setAutoCharacter(bm::autom::Character c) noexcept { autoCharacter = c; }
     void runAutoStep();                             // appelé par le timer (public pour les tests)
+    // Écran AUTO : forme d'onde de la capture (crête par tranche, écrite par le thread audio).
+    static constexpr int kAutoWaveSlices = 240;
+    float getAutoWave(int slice) const noexcept { return autoWave[static_cast<size_t>(slice)].load(std::memory_order_relaxed); }
+    // Résultat (thread message, valide dans l'état done) : mesures avant / après et réglages proposés.
+    const bm::autom::Result* getAutoResult() const noexcept { return autoResult.get(); }
+    float getAutoBeforeValue(const char* id) const;     // valeur avant l'AUTO (pour « avant → après »)
+    // Le résultat est appliqué tout de suite (on l'entend) ; l'utilisateur le garde ou l'annule.
+    void setAutoCompareBefore(bool before);         // écoute « Avant » / « Après » pendant la revue
+    bool isAutoComparingBefore() const noexcept { return autoShowingBefore; }
+    void keepAuto();                                // garde le réglage → idle
+    void revertAuto();                              // revient aux réglages d'avant → idle
+    void dismissAuto();                             // ferme un échec → idle
     // Pour les tests : fournit directement l'extrait au lieu de la capture en direct.
     void startAutoFromBuffer(const juce::AudioBuffer<float>& raw, double sr);
 
@@ -303,6 +316,10 @@ private:
     bool autoRefOk = false;
     juce::String autoRefError;
     int autoDoneTicks = 0;
+    std::array<std::atomic<float>, kAutoWaveSlices> autoWave {};
+    std::map<juce::String, float> autoBefore;          // = bm::autom::Settings
+    bool autoShowingBefore = false;
+    void applySettingsNow(const std::map<juce::String, float>& s);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BigMasterAudioProcessor)
 };

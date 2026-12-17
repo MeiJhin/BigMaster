@@ -12,6 +12,7 @@ L'utilisateur est chef de produit et ne code pas : **répondre en français**, v
 - Windows 10+ x64, macOS 11+ universel. VST3, AU (Mac), CLAP (`clap-juce-extensions`). Pas d'AAX, pas de Standalone.
 - JUCE 9.0.6 + CMake + C++20, pas de Projucer. Versions des dépendances figées dans `scripts/deps.txt`.
 - Nom du produit et version : **uniquement** `BM_PRODUCT_NAME` / `BM_VERSION` en tête de `CMakeLists.txt`.
+- Éditeur et catégorie : **« Big Suite »** pour tous les plug-ins de l'utilisateur (`COMPANY_NAME`, `VST3_CATEGORIES "Fx" "Big Suite"`, `CLAP_FEATURES`). Ne jamais changer `PLUGIN_MANUFACTURER_CODE` / `PLUGIN_CODE` (projets existants).
 
 ## Contraintes absolues
 - Texte accentué : toujours `"…"_u` (ou `juce::String::fromUTF8`), jamais `juce::String("é")` qui s'affiche « Ã© ».
@@ -41,7 +42,8 @@ L'utilisateur est chef de produit et ne code pas : **répondre en français**, v
 - `build\tools\cli\Release\bigmaster-cli.exe in.wav out.wav [id=valeur…]` : traite un WAV (latence compensée), affiche crêtes/RMS.
 - `bigmaster-cli.exe --bench [sr] [bloc] [id=valeur…]` : CPU en % d'un cœur (thread épinglé sur le 1er cœur, médiane de 3 × 10 s).
 - `bigmaster-cli.exe --auto in.wav [reference.wav|cible.json]` : AUTO sur les 10 s les plus fortes ; `--profile in.wav début durée` : signature (LUFS, PSR, Side/Mid, 31 bandes).
-- `build\tools\mockup\Release\BigMasterMockup.exe sortie.png [échelle]` : maquette PNG dessinée par le vrai éditeur avec des valeurs de démo.
+- `build\tools\host\bigmaster-host_artefacts\Release\bigmaster-host.exe --list|--render|--bench plugin.vst3 …` : hôte VST3 minimal pour comparer Big Master à un autre plug-in à armes égales (paramètres par nom, `Nom=@0.5` normalisé). Outil local, jamais distribué.
+- `build\tools\mockup\Release\BigMasterMockup.exe sortie.png [échelle] [meters|auto|auto-ready|auto-capture|auto-analyse]` : maquette PNG dessinée par le vrai éditeur avec des valeurs de démo.
 
 ## Fichiers
 - `Source/Params.h` : tous les IDs de paramètres (figés), choix (filtres, monitor), layout APVTS.
@@ -51,6 +53,7 @@ L'utilisateur est chef de produit et ne code pas : **répondre en français**, v
 - `Source/Auto/` : `AutoAnalysis.h` (signature d'un extrait : LUFS, PSR, Side/Mid, 31 bandes 1/3 d'oct. ; `Target` + JSON, cible Commerciale), `AutoEngine.h` (copie cachée du plug-in, simulation, `optimise` itératif, morceau de référence). Capture dans `processChunk` (tampon 10 s alloué dans `prepareToPlay`), thread `std::thread`, application sur le timer.
 - `Source/GUI/BigMasterLookAndFeel.h` : palette `BMColors` (+ couleur par module), `BMKnob`, bandeaux, personnage d'en-tête.
 - `Source/GUI/MetersPanel.h` : `ScopeAnalyser` (FFT 4096, panoramique par bande, thread UI) + fenêtre Meters (panneau sur les modules).
+- `Source/GUI/AutoPanel.h` : écran AUTO (Préparer / Capturer / Analyser / Écouter) qui recouvre les modules ; Avant / Après, Garder, Annuler l'AUTO.
 - `Source/GUI/Widgets.h` : `LabeledKnob`, `InputMeter`, `BarMeter`, `SpectralDisplay`, `WidthIndicator`, `MetricCell`, `MetersButton`.
 - `Source/PluginEditor.*` : canevas fixe 680×920 mis à l'échelle (60–160 %, poignée en bas à droite), timer 60 Hz.
 

@@ -17,6 +17,7 @@
 | 9 | AUTO (+ caractères Clean / Punch) | ✅ validé (2026-12-16) |
 | 10 | Habillage final (animations, tailles) | ✅ validé (2026-12-16) |
 | 11 | CI GitHub, installateurs, LISEZMOI, optimisation CPU | fait, à valider (installateurs à tester) |
+| 12 | Écran AUTO dédié (avant la 1.0) | ✅ validé (2026-12-17) : « vraiment propre », V1 OK |
 
 ## Étape 1 — ce qui marche
 - Projet CMake + JUCE 9.0.6, formats VST3 + CLAP (AU sur Mac plus tard), 0 warning.
@@ -153,6 +154,44 @@
 - **Retour (2026-12-16)** : animations OK (« pas excessives, plutôt cool »). Deux corrections :
   - **1re ouverture à 100 %** (avant 80 %, « tout petit »). Les projets déjà enregistrés gardent leur taille.
   - **Clean et Punch inaudibles** : une fois l'Input réglé, il ne reste que 2–4 dB à répartir entre Clip et Limiter, l'écart était infime (Clip 0,3 contre 1,2 dB). Refait : Clean = Clip 2 dB sous sa part, Glue +10, Detail −10, Color 25 ; Punch = Clip 4 dB au-dessus (60 % de la poussée), Limiter baissé d'autant, Detail +15, Glue −10, Color 50. Sur un vrai extrait : Clean Clip −0,9 / Lim +8,3 ; Punch Clip +7,8 / Lim −1,5 ; même volume (−9,0 / −8,9 LUFS), Punch plus dense (PSR 7,5 contre 8,7).
+
+## Catégorie « Big Suite » (2026-12-17)
+Demande : tous les plug-ins de l'utilisateur rangés dans leur propre dossier « Big Suite » dans les DAW.
+- `COMPANY_NAME "Big Suite"` (les DAW qui trient par éditeur : Ableton, Reaper, Logic, Bitwig), `VST3_CATEGORIES "Fx" "Big Suite"` (ceux qui trient par catégorie VST3), `CLAP_FEATURES audio-effect "Big Suite" mastering`. Codes fabricant/plug-in inchangés : les projets existants rouvrent normalement (même identifiant VST3 vérifié).
+- À faire aussi dans BigVoix et BigTune (dans leur propre session : BigVoix est en lecture seule ici).
+- À vérifier dans FL Studio après un nouveau scan des plug-ins.
+
+## Comparatif avec l'original installé (2026-12-17)
+Outil `tools/host` (hôte VST3 local) : mêmes signaux, mêmes réglages normalisés, même cœur pour le CPU.
+- CPU (bloc 128, % d'un cœur) : défaut 1,85 vs 3,37 (48 kHz) et 2,36 vs 7,05 (96 kHz) ; tout poussé 3,8 vs 9,9 (48 kHz), 5,7 vs 21,9 (96 kHz) ; + HQ : original 13,4 / 29,7.
+- Latence : Big Master 0 ; original 202 éch. par défaut à 48 kHz (243 poussé, 1267 en HQ).
+- Tout coupé : les deux sont transparents (null parfait). Défaut : Big Master +0,4 dB à 30 Hz (Color 10 %), original plat.
+- Limiteur : même volume jusqu'à −8 LUFS ; à +24 dB de poussée l'original sort 0,7 à 1,4 dB plus fort. 3 tons à −5,3 LUFS : distorsion −32 dB (BM) vs −29 dB (original).
+- Bass : courbes quasi identiques. Air : l'original monte environ deux fois plus (+9 dB à 16 kHz pour « +6 ») que Big Master (+4,3 dB).
+- Glue 100 % : BM −1,3 dB (compensation partielle), original +1,1 à +1,7 dB (gain ajouté). Spectral 100 % : original nettement plus fort dans le grave (−3,3 dB). Detail : quasi rien sur un extrait dense pour les deux (macro-dynamique).
+
+Corrections décidées après le comparatif :
+- **Air 1,5 × plus fort** (`kAirScale` dans `Eq.h`, la courbe de l'interface suit) : « +6 » = +6,8 dB à 16 kHz sur bruit rose (avant +4,3, original +9,3). Coupe toujours miroir exact.
+- **Glue neutre en volume** : compensation = 115 % de la moyenne lente de la réduction (avant 90 %). Une version « monte vite / descend lentement » a été essayée puis écartée : elle faisait pomper Match (test « Match stable » à 2,8 dB). Il faut environ 3 s à la compensation pour se caler en début de lecture.
+
+- **TP du limiteur à On par défaut** (validé par l'utilisateur le 2026-12-17) : presets d'usine et nouvelles instances protégées ; les projets déjà enregistrés gardent leur réglage.
+
+Décision selon le profil (rap / trap / drill, AUTO beaucoup utilisé, oreille en formation) :
+- **Spectral : on garde le nôtre.** Beat trap de synthèse, Spectral 100 % : l'original enlève −3,6 à −3,9 dB entre 31 et 50 Hz (le 808), Big Master −1,0 dB au maximum.
+- **Limiteur : rien à changer.** Avec le Clip (comme Punch et l'AUTO) Big Master monte autant ou plus (beat trap : −2,6 contre −3,5 LUFS ; extrait s3 −8,0 contre −8,1 avec la même distorsion, −35,6 contre −35,7 dB). L'écart ne vient que si l'on pousse le limiteur seul.
+- **Constat** : en poussant fort, Big Master dépasse plus 0 dBTP (s3 : +1,31 contre +0,12). TP activé : −0,8 à −1,9 dBTP sur musique réelle, pour 0,7 à 1,1 LU de volume en moins. Le beat de synthèse (charleys en bruit blanc dérivé) dépasse encore avec les deux plug-ins : c'est une limite de ce signal de test.
+
+## Étape 12 — Écran AUTO dédié (2026-12-17)
+Demande : sur LeMaster, l'AUTO change l'interface (écran dédié) au lieu d'un menu déroulant. Référence étudiée : les vidéos `idle.mp4` / `analyse.mp4` de leur page produit, regardées dans le navigateur (rien téléchargé). Déroulé repris (prêt → capture avec forme d'onde → analyse → résultat avec Appliquer / Annuler) ; **aucun élément visuel repris** (pas de terminal vert, pas de pluie de chiffres, pas leur nom) : style Big Master, accent AUTO `#FF2E63`.
+- `Source/GUI/AutoPanel.h` : écran qui recouvre les modules (le bandeau et la mascotte restent visibles), 4 étapes affichées en haut.
+  1. **Préparer** : caractère (Équilibré / Clean / Punch) et cible (Commerciale / Morceau de référence / Mes cibles) en grosses cartes, niveau du signal, bouton LANCER LA CAPTURE.
+  2. **Capturer** : forme d'onde du passage fort qui se remplit (240 tranches, crêtes écrites par le thread audio en atomiques), compte à rebours, « en attente du signal ».
+  3. **Analyser** : balayage de la capture, liste des étapes, « Passe n / 8 » réelle.
+  4. **Écouter** : mesures avant / après / cible, courbe tonale 31 bandes (avant, après, cible), 10 réglages « avant → après », boutons **Avant / Après** (écoute comparée), **Annuler l'AUTO**, **Garder ce réglage**.
+- Le réglage est appliqué dès la fin de l'analyse (on l'entend tout de suite). L'état `done` reste affiché jusqu'au choix (plus de disparition au bout de 6 s). `keepAuto()`, `revertAuto()`, `setAutoCompareBefore()`, `dismissAuto()`.
+- Le bouton AUTO ouvre / ferme l'écran ; pendant la capture il affiche toujours le compte à rebours. Fermer = annuler (capture, analyse) ou garder (résultat). L'ancien menu déroulant AUTO et le bandeau sur le logo sont supprimés.
+- Tests : Avant / Après, Garder, Annuler l'AUTO (retour exact aux réglages retouchés à la main), forme d'onde remplie.
+- Maquettes : `docs/maquettes/etape12_auto-ready.png`, `etape12_auto-capture.png`, `etape12_auto-analyse.png`, `etape12_auto.png` (`BigMasterMockup sortie.png 1 auto-ready|auto-capture|auto-analyse|auto`).
 
 ## Étape 11 — CPU, CI, installateurs, LISEZMOI (2026-12-16)
 - **Mesure CPU fiabilisée** : le i7-12700H a des cœurs P et E, la mesure variait du simple au double. `--bench` épingle maintenant le thread sur le 1er cœur (P), priorité haute, médiane de 3 passes de 10 s (±0,1 %).

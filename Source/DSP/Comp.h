@@ -17,7 +17,7 @@
 //   transitoires passent, le corps du son est tenu (« tight » sans écraser).
 //   Relâchement « opto » : rapide (70 ms) après une réduction brève, lent
 //   (jusqu'à 0,5 s) quand la réduction dure — pas de pompage.
-//   Bandes liées à 25 %. Gain de compensation automatique (moyenne lente de
+//   Bandes liées à 25 %. Gain de compensation automatique (115 % de la moyenne lente de
 //   la réduction) : le volume perçu reste stable.
 //
 // DETAIL
@@ -169,7 +169,11 @@ namespace bm
                         for (size_t b = 0; b < kBands; ++b)
                         {
                             const float g = 0.75f * grRaw[b] + 0.25f * grMean;
-                            makeup[b] += (0.9f * g - makeup[b]) * makeupCoef;
+                            // Compensation 115 % de la réduction moyenne (le volume perçu est pondéré vers
+                            // les passages forts, où la réduction est plus grande) : LUFS stable quand
+                            // on tourne Glue, au lieu de baisser de ~1 dB à 100 %.
+                            const float mt = kMakeupAmount * g;
+                            makeup[b] += (mt - makeup[b]) * (mt > makeup[b] ? makeupCoef : makeupCoef * kMakeupFall);
                             bandStep[b] = (dbToGain(makeup[b] - g) - bandGain[b]) / static_cast<float>(ctl);
                             grOut[b] = std::max(grOut[b], g * gf);
                         }
@@ -262,6 +266,7 @@ namespace bm
         float refUpCoef2 = 0.0f;
         float relFast = 0.0f, relSlow = 0.0f, chargeCoef = 0.0f, refCoef = 0.0f, makeupCoef = 0.0f;
         std::array<float, kBands> ms {}, ref {}, gr {}, charge {}, makeup {};
+        static constexpr float kMakeupAmount = 1.15f, kMakeupFall = 1.0f;
 
         float stCoef = 0.0f, refUpCoef = 0.0f, refDownPerSample = 0.0f, boostUp = 0.0f, boostDown = 0.0f, pkRelMul = 0.0f;
         float st = 0.0f, refDb = -100.0f, pkEnv = 0.0f, pkRefDb = -120.0f, boost = 0.0f;

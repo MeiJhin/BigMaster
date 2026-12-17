@@ -133,7 +133,7 @@ namespace BMParams
         onOff(limOn, "Limiter On", true);
         db   (limGain, "Limiter Gain", -12.0f, 12.0f, 0.0f);
         onOff(limClean, "Limiter Clean", false);
-        onOff(limTP, "Limiter True Peak", false);
+        onOff(limTP, "Limiter True Peak", true);   // On par défaut depuis 2026-12-17 (crêtes réelles sous 0 dBTP, masters rap forts)
 
         p.push_back(std::make_unique<PC>(juce::ParameterID { monitor, 1 },  "Monitor", BMChoices::monitor, 0));
         p.push_back(std::make_unique<PC>(juce::ParameterID { analogOS, 1 }, "Analog Oversampling", BMChoices::analogOS, 0));

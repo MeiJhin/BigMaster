@@ -30,7 +30,9 @@ if (APPLE)
 endif()
 
 juce_add_plugin(BigMaster
-    COMPANY_NAME "BigAudio"
+    # « Big Suite » : éditeur ET catégorie de tous les plug-ins de l'utilisateur (dossier commun dans les DAW).
+    # Les codes PLUGIN_MANUFACTURER_CODE / PLUGIN_CODE ne changent jamais (projets existants).
+    COMPANY_NAME "Big Suite"
     COMPANY_COPYRIGHT "Copyright (c) 2026 BigAudio"
     BUNDLE_ID "com.bigaudio.bigmaster"
     PLUGIN_MANUFACTURER_CODE BgAu
@@ -43,13 +45,13 @@ juce_add_plugin(BigMaster
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD ${BM_COPY_AFTER_BUILD}
-    VST3_CATEGORIES "Fx" "Mastering" "Dynamics"
+    VST3_CATEGORIES "Fx" "Big Suite"
     AU_MAIN_TYPE "kAudioUnitType_Effect"
 )
 
 clap_juce_extensions_plugin(TARGET BigMaster
     CLAP_ID "com.bigaudio.bigmaster"
-    CLAP_FEATURES audio-effect mastering limiter compressor equalizer stereo)
+    CLAP_FEATURES audio-effect "Big Suite" mastering)
 
 # clap-juce-extensions ne copie pas le .clap sous Windows : on le fait nous-mêmes, dans le dossier CLAP
 # de l'utilisateur (%LOCALAPPDATA%\Programs\Common\CLAP, prévu par la norme CLAP, sans droits admin).
@@ -109,5 +111,6 @@ file(WRITE "${CMAKE_BINARY_DIR}/bm_info.sh" "BM_PRODUCT_NAME=\"${BM_PRODUCT_NAME
 if (BM_BUILD_TOOLS)
     add_subdirectory(tools/mockup)
     add_subdirectory(tools/cli)
+    add_subdirectory(tools/host)
     add_subdirectory(tests)
 endif()

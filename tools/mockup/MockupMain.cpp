@@ -1,6 +1,7 @@
 // Génère une maquette PNG de l'interface Big Master, dessinée par le vrai code de l'éditeur,
 // avec des réglages et des mètres de démonstration.
-//   BigMasterMockup sortie.png [echelle] [meters|auto]   (meters : fenêtre Meters ouverte ; auto : résultat d'un AUTO)
+//   BigMasterMockup sortie.png [echelle] [meters|auto|auto-ready|auto-capture|auto-analyse]
+//   (meters : fenêtre Meters ouverte ; auto : écran AUTO après un vrai AUTO ; auto-* : les autres étapes de l'écran AUTO)
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <iostream>
@@ -79,11 +80,11 @@ int main(int argc, char* argv[])
         p->getScopeFifo().push(L.data(), R.data(), static_cast<int>(L.size()));
     };
 
-    if (argc > 3 && juce::String(argv[3]) == "auto")
+    const juce::String mode = argc > 3 ? juce::String(argv[3]) : juce::String();
+    // Musique synthétique (kick + accords + bruit), avec un couplet plus calme puis un refrain
+    auto music = [](double sr, double seconds)
     {
-        // Un vrai AUTO sur 10 s de musique synthétique (kick + accords + bruit), cible Commerciale
-        const double sr = 48000.0;
-        juce::AudioBuffer<float> cap(2, static_cast<int>(sr * 10));
+        juce::AudioBuffer<float> cap(2, static_cast<int>(sr * seconds));
         juce::Random noiseRng(3);
         float z = 0.0f;
         for (int i = 0; i < cap.getNumSamples(); ++i)
@@ -92,9 +93,42 @@ int main(int argc, char* argv[])
             const double kick = std::sin(2.0 * juce::MathConstants<double>::pi * (50.0 + 120.0 * std::exp(-tb * 30.0)) * tb) * std::exp(-tb * 6.0);
             const double ch = 0.3 * (std::sin(2 * juce::MathConstants<double>::pi * 220.0 * ts) + std::sin(2 * juce::MathConstants<double>::pi * 329.6 * ts));
             z += 0.4f * (noiseRng.nextFloat() * 2.0f - 1.0f - z);
-            cap.setSample(0, i, 0.2f * static_cast<float>(0.7 * kick + 0.3 * ch) + 0.05f * z);
-            cap.setSample(1, i, 0.2f * static_cast<float>(0.7 * kick + 0.25 * ch) + 0.04f * z);
+            const float sect = std::fmod(ts, 4.0) < 2.0 ? 0.75f : 1.0f;
+            cap.setSample(0, i, sect * (0.2f * static_cast<float>(0.7 * kick + 0.3 * ch) + 0.05f * z));
+            cap.setSample(1, i, sect * (0.2f * static_cast<float>(0.7 * kick + 0.25 * ch) + 0.04f * z));
         }
+        return cap;
+    };
+    auto feedLive = [&](double seconds)
+    {
+        const auto m = music(48000.0, seconds);
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> io(2, 512);
+        for (int st = 0; st + 512 <= m.getNumSamples(); st += 512)
+        {
+            for (int ch = 0; ch < 2; ++ch) io.copyFrom(ch, 0, m, ch, st, 512);
+            p->processBlock(io, midi);
+        }
+    };
+    if (mode == "auto-capture")
+    {
+        p->startAuto();
+        feedLive(6.3);
+    }
+    if (mode == "auto-analyse")
+    {
+        p->startAuto();
+        feedLive(10.5);
+        p->runAutoStep();
+        for (int k = 0; k < 3000 && p->getAutoProgress() < 0.36f && p->getAutoState() == BigMasterAudioProcessor::AutoState::analysing; ++k)
+            juce::Thread::sleep(5);
+    }
+
+    if (mode == "auto")
+    {
+        // Un vrai AUTO sur 10 s de musique synthétique, cible Commerciale
+        const double sr = 48000.0;
+        const auto cap = music(sr, 10.0);
         p->startAutoFromBuffer(cap, sr);
         for (int k = 0; k < 3000 && p->getAutoState() != BigMasterAudioProcessor::AutoState::done
                                  && p->getAutoState() != BigMasterAudioProcessor::AutoState::failed; ++k)
@@ -107,7 +141,8 @@ int main(int argc, char* argv[])
 
     std::unique_ptr<BigMasterAudioProcessorEditor> ed(dynamic_cast<BigMasterAudioProcessorEditor*>(p->createEditor()));
     ed->setSize(BigMasterAudioProcessorEditor::kBaseWidth, BigMasterAudioProcessorEditor::kBaseHeight);
-    if (argc > 3 && juce::String(argv[3]) == "meters") ed->setMetersVisible(true);
+    if (mode == "meters") ed->setMetersVisible(true);
+    if (mode == "auto-ready") ed->setAutoPanelVisible(true);
     for (int i = 0; i < 40; ++i) { feed(); ed->refreshFromTelemetry(); }
 
     const auto img = ed->createComponentSnapshot(ed->getLocalBounds(), true, scale);
@@ -117,5 +152,6 @@ int main(int argc, char* argv[])
     if (! fos.openedOk() || ! png.writeImageToStream(img, fos)) { std::cerr << "Echec d'ecriture\n"; return 1; }
     std::cout << "Maquette : " << out.getFullPathName() << "\n";
     ed.reset();
+    p->cancelAuto();
     return 0;
 }

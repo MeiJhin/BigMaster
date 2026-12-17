@@ -43,6 +43,7 @@ void BigMasterAudioProcessor::joinAutoWorker()
 void BigMasterAudioProcessor::startAuto()
 {
     cancelAuto();
+    for (auto& w : autoWave) w.store(0.0f, std::memory_order_relaxed);
     autoCapPos = 0;
     autoCapFull = false;
     autoCapturing = true;
@@ -126,7 +127,21 @@ void BigMasterAudioProcessor::applyAutoResult()
         autoMessage = autoResult != nullptr ? autoResult->message : juce::String::fromUTF8("Échec de l'analyse.");
         return;
     }
-    for (const auto& [id, v] : autoResult->settings)
+    autoBefore.clear();
+    for (const auto& kv : autoResult->settings)
+        if (auto* raw = apvts.getRawParameterValue(kv.first))
+            autoBefore[kv.first] = raw->load();
+    autoShowingBefore = false;
+    applySettingsNow(autoResult->settings);
+    const auto& o = autoResult->output;
+    autoState = AutoState::done;
+    autoMessage = "AUTO " + juce::String(bm::autom::characterName(autoCharacter)) + " (" + autoTarget.name + ") : " + juce::String(o.lufsSMax, 1) + " LUFS S, PSR "
+                + juce::String(o.peakDb - o.lufsSMax, 1);
+}
+
+void BigMasterAudioProcessor::applySettingsNow(const bm::autom::Settings& set)
+{
+    for (const auto& [id, v] : set)
         if (auto* prm = apvts.getParameter(id))
         {
             const float nv = prm->convertTo0to1(v);
@@ -135,10 +150,42 @@ void BigMasterAudioProcessor::applyAutoResult()
             prm->setValueNotifyingHost(nv);
             prm->endChangeGesture();
         }
-    const auto& o = autoResult->output;
-    autoState = AutoState::done;
-    autoMessage = "AUTO " + juce::String(bm::autom::characterName(autoCharacter)) + " (" + autoTarget.name + ") : " + juce::String(o.lufsSMax, 1) + " LUFS S, PSR "
-                + juce::String(o.peakDb - o.lufsSMax, 1);
+}
+
+float BigMasterAudioProcessor::getAutoBeforeValue(const char* id) const
+{
+    const auto it = autoBefore.find(id);
+    if (it != autoBefore.end()) return it->second;
+    if (auto* raw = apvts.getRawParameterValue(id)) return raw->load();
+    return 0.0f;
+}
+
+void BigMasterAudioProcessor::setAutoCompareBefore(bool before)
+{
+    if (autoState != AutoState::done || autoResult == nullptr || before == autoShowingBefore) return;
+    autoShowingBefore = before;
+    applySettingsNow(before ? autoBefore : autoResult->settings);
+}
+
+void BigMasterAudioProcessor::keepAuto()
+{
+    if (autoState == AutoState::done && autoShowingBefore) setAutoCompareBefore(false);
+    autoShowingBefore = false;
+    autoState = AutoState::idle;
+    autoMessage = {};
+}
+
+void BigMasterAudioProcessor::revertAuto()
+{
+    if (autoState == AutoState::done) applySettingsNow(autoBefore);
+    autoShowingBefore = false;
+    autoState = AutoState::idle;
+    autoMessage = {};
+}
+
+void BigMasterAudioProcessor::dismissAuto()
+{
+    if (autoState == AutoState::failed || autoState == AutoState::done) { autoState = AutoState::idle; autoMessage = {}; }
 }
 
 void BigMasterAudioProcessor::runAutoStep()
@@ -169,9 +216,8 @@ void BigMasterAudioProcessor::runAutoStep()
                 autoDoneTicks = 0;
             }
             break;
-        case AutoState::done:
+        case AutoState::done:       // reste affiché jusqu'à « Garder » / « Annuler » sur l'écran AUTO
         case AutoState::failed:
-            if (++autoDoneTicks > 20 * 6) { autoState = AutoState::idle; autoMessage = {}; }   // message affiché 6 s
             break;
         case AutoState::idle:
             break;
@@ -449,8 +495,12 @@ void BigMasterAudioProcessor::processChunk(float* L, float* R, int numSamples) n
     // 0 bis. AUTO : capture de l'entrée brute, seulement quand il y a du signal (> −60 dBFS RMS)
     if (autoCapturing.load(std::memory_order_relaxed) && ! autoCapFull.load(std::memory_order_relaxed))
     {
-        float e = 0.0f;
-        for (int i = 0; i < numSamples; ++i) e += L[i] * L[i] + R[i] * R[i];
+        float e = 0.0f, pk = 0.0f;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            e += L[i] * L[i] + R[i] * R[i];
+            pk = std::max(pk, std::max(std::abs(L[i]), std::abs(R[i])));
+        }
         if (e > 2.0e-6f * static_cast<float>(numSamples))
         {
             const int pos = autoCapPos.load(std::memory_order_relaxed);
@@ -460,6 +510,9 @@ void BigMasterAudioProcessor::processChunk(float* L, float* R, int numSamples) n
                 autoCap.copyFrom(0, pos, L, n);
                 autoCap.copyFrom(1, pos, R, n);
                 autoCapPos.store(pos + n, std::memory_order_relaxed);
+                const int slice = std::min(kAutoWaveSlices - 1,
+                                           static_cast<int>(static_cast<juce::int64>(pos) * kAutoWaveSlices / std::max(1, autoCap.getNumSamples())));
+                bm::atomicMax(autoWave[static_cast<size_t>(slice)], pk);
             }
             if (pos + n >= autoCap.getNumSamples()) autoCapFull.store(true, std::memory_order_release);
         }
