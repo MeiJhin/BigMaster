@@ -145,3 +145,5 @@ jobs:
           files: |
             paquets/*.exe
             paquets/*.pkg
+            installer/INSTALLATION-Mac.txt
+            installer/INSTALLATION-Windows.txt

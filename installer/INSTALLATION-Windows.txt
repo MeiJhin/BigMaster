@@ -1,0 +1,46 @@
+﻿INSTALLER BIG MASTER SUR WINDOWS
+Big Suite, par Big Stealth (BigAudio)
+============================================================
+
+Il te faut : Windows 10 ou 11, 64 bits.
+L'installateur met en place les formats VST3 et CLAP (FL Studio, Ableton,
+Cubase, Reaper, Studio One, Bitwig…).
+
+
+POURQUOI WINDOWS AFFICHE UN AVERTISSEMENT
+-----------------------------------------
+Big Master est un plug-in privé, gratuit, qui n'est pas signé par un
+certificat payant. Au premier lancement, Windows peut donc afficher
+« Windows a protégé votre ordinateur » (écran bleu SmartScreen). Ce n'est
+pas un virus : il faut juste autoriser l'installateur une fois.
+
+
+ÉTAPES
+------
+1. Télécharge « Big.Master.….Windows.exe » et double-clique dessus.
+   Si le navigateur demande « Conserver » pour ce fichier, accepte.
+2. Si l'écran bleu « Windows a protégé votre ordinateur » s'affiche :
+   clique sur « Informations complémentaires », puis sur « Exécuter quand
+   même ».
+3. Windows demande l'autorisation d'apporter des modifications : clique sur
+   « Oui ». Les plug-ins s'installent dans le dossier commun du système, ce
+   qui demande les droits administrateur.
+4. Suis les étapes (laisse VST3 et CLAP cochés), puis clique sur Terminer.
+
+
+APRÈS L'INSTALLATION
+--------------------
+Les plug-ins sont installés ici :
+  VST3 : C:\Program Files\Common Files\VST3\Big Master.vst3
+  CLAP : C:\Program Files\Common Files\CLAP\Big Master.clap
+
+- FL Studio : ferme FL, rouvre-le, puis Options > Manage plugins > Find more
+  plugins. Big Master apparaît dans le dossier « Big Suite ».
+- Ableton Live : Options > Préférences > Plug-ins > Réanalyser.
+- Autres logiciels : relance la recherche de plug-ins.
+
+Mettre à jour : lance simplement l'installateur de la nouvelle version, en
+gardant ton logiciel de musique fermé.
+
+Désinstaller : Paramètres > Applications > Big Master > Désinstaller.
+Tes presets restent dans Documents\Big Master.

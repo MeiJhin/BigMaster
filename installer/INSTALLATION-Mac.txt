@@ -1,0 +1,71 @@
+﻿INSTALLER BIG MASTER SUR MAC
+Big Suite, par Big Stealth (BigAudio)
+============================================================
+
+Il te faut : macOS 11 (Big Sur) ou plus récent, Mac Intel ou Apple Silicon.
+Le paquet installe les trois formats : AU (Logic, GarageBand…), VST3 et CLAP.
+
+
+POURQUOI MACOS BLOQUE L'INSTALLATION
+------------------------------------
+Big Master est un plug-in privé, gratuit, qui n'est pas signé par Apple :
+cette signature coûte 99 $ par an. Au premier lancement, macOS affiche donc
+un message du genre « Apple n'a pas pu confirmer que Big.Master… ne
+contenait pas de logiciel malveillant ». Ce n'est pas un virus : c'est juste
+que le développeur n'a pas payé Apple. Tu dois autoriser le paquet une fois,
+à la main.
+
+
+ÉTAPES (macOS 15 Sequoia et plus récent)
+----------------------------------------
+1. Télécharge « Big.Master.….macOS.pkg » et double-clique dessus.
+2. macOS affiche le message de blocage : clique sur « Terminé » (ou « OK »).
+   Surtout pas sur « Placer dans la corbeille ».
+3. Ouvre le menu Pomme  > Réglages Système > Confidentialité et sécurité.
+4. Descends jusqu'à la partie « Sécurité ». Tu y vois une ligne du genre
+   « Big.Master… a été bloqué ». Clique sur « Ouvrir quand même ».
+5. Confirme avec ton mot de passe ou Touch ID, puis clique encore sur
+   « Ouvrir quand même ».
+6. L'installateur s'ouvre : clique sur Continuer, puis Installer (ton mot de
+   passe est demandé, c'est normal).
+
+Le bouton « Ouvrir quand même » ne reste affiché qu'environ une heure après
+l'essai. S'il a disparu, recommence à l'étape 1.
+
+
+ÉTAPES (macOS 11 à 14 : Big Sur, Monterey, Ventura, Sonoma)
+-----------------------------------------------------------
+1. Fais un clic droit (ou Ctrl + clic) sur « Big.Master.….macOS.pkg ».
+2. Choisis « Ouvrir », puis clique sur « Ouvrir » dans la fenêtre qui
+   s'affiche.
+3. Si ça ne marche pas, utilise la méthode Réglages Système ci-dessus
+   (Préférences Système > Sécurité et confidentialité sur macOS 11 et 12).
+
+
+SI RIEN NE MARCHE : LA MÉTHODE TERMINAL
+---------------------------------------
+1. Ouvre l'app Terminal (Applications > Utilitaires > Terminal).
+2. Tape la commande suivante, en adaptant le nom si ton fichier est ailleurs
+   que dans Téléchargements, puis appuie sur Entrée :
+
+   xattr -d com.apple.quarantine ~/Downloads/Big.Master.*.pkg
+
+3. Double-clique de nouveau sur le paquet : il s'ouvre normalement.
+
+
+APRÈS L'INSTALLATION
+--------------------
+Les plug-ins sont installés ici :
+  AU   : /Library/Audio/Plug-Ins/Components/Big Master.component
+  VST3 : /Library/Audio/Plug-Ins/VST3/Big Master.vst3
+  CLAP : /Library/Audio/Plug-Ins/CLAP/Big Master.clap
+
+- FL Studio : Options > Manage plugins > Find more plugins. Big Master
+  apparaît dans le dossier « Big Suite ».
+- Logic Pro / GarageBand : ouvre Logic, Big Master est dans les effets
+  Audio Units > Big Suite. S'il n'apparaît pas, redémarre le Mac (ça relance
+  la liste des Audio Units).
+- Ableton Live : Réglages > Plug-ins > Réanalyser.
+
+Désinstaller : supprime les trois fichiers ci-dessus. Tes presets restent
+dans Documents/Big Master.
